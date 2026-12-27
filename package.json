@@ -18,10 +18,15 @@
     "typecheck": "node scripts/check-typecheck.ts && tsc -p tsconfig.json && turbo run typecheck",
     "test": "vitest run",
     "check:licenses": "node scripts/check-license-boundary.ts",
-    "build": "turbo run build"
+    "check:agents": "node scripts/check-agent-files.ts",
+    "check:specs": "OPENSPEC_TELEMETRY=0 openspec validate --all --strict --no-interactive",
+    "build": "turbo run build",
+    "agents:sync": "node scripts/check-agent-files.ts --sync",
+    "openspec": "OPENSPEC_TELEMETRY=0 openspec"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@fission-ai/openspec": "2.4.2",
     "@types/node": "24.19.5",
     "turbo": "2.11.17",
     "typescript": "7.1.2",
