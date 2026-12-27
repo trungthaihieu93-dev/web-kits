@@ -2,8 +2,7 @@
 // builds a site with an empty sidebar. This reads the built home page and fails
 // when the sidebar does not link every page of `docs/`.
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 
 /** The address on the site of a page, given its path inside `docs/`. */
 function address(page: string): string {
@@ -28,7 +27,7 @@ export function sidebarProblems(docs: string, html: string): string[] {
     .map((page) => `the sidebar has no link to ${address(page)}`);
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
+if (import.meta.main) {
   // Run by the build of `apps/docs`, from that folder.
   const problems = sidebarProblems(
     join("..", "..", "docs"),

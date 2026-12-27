@@ -9,7 +9,6 @@ import {
   statSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
 import {
   type Manifest,
   readManifest,
@@ -265,7 +264,7 @@ export function boundaryProblems(root: string): string[] {
   return [...new Set(problems)];
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
+if (import.meta.main) {
   const problems = boundaryProblems(realpathSync(process.cwd()));
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

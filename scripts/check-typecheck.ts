@@ -1,8 +1,7 @@
 // Turbo silently skips a workspace that has no `typecheck` script. This fails
 // instead.
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import {
   readManifest,
   repositoryFiles,
@@ -53,7 +52,7 @@ export function typecheckProblems(root: string): string[] {
   return [...looseFiles(root), ...inFolders];
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
+if (import.meta.main) {
   const problems = typecheckProblems(process.cwd());
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
