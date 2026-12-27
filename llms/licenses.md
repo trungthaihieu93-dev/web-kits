@@ -7,6 +7,13 @@ file `LICENSE`. The extension in `apps/shield` is released under GPL-3.0, in
 `apps/shield/LICENSE`. Material written by others is listed in
 `THIRD_PARTY_NOTICES.md`.
 
+## Filter lists
+
+The converter, the filter lists in `apps/shield/lists` and the rules built
+from them stay inside the extension, so they are distributed under GPL-3.0. The
+build writes a notice that names each list, its version, source, license and
+authors next to the ruleset, with the license text.
+
 ## The boundary check
 
 `bun run check:licenses` guards the line between the two, and CI runs it. It

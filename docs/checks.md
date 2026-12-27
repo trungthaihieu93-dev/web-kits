@@ -16,7 +16,7 @@ frozen lockfile and then runs these, in this order.
 | `bun run lint`           | Biome finds a problem or a file that is not formatted                                        |
 | `bun run typecheck`      | A type is wrong, or a workspace has no `tsconfig.json` or `typecheck` script                 |
 | `bun run test`           | A test fails                                                                                 |
-| `bun run build`          | The extension or the docs site does not build, or the site's sidebar misses a page          |
+| `bun run build`          | The extension or the docs site does not build, the site's sidebar misses a page, a filter list is not the pinned one, or the ruleset is over its budget |
 
 Biome does not format the pages in `docs/`, because it would rewrite their
 front matter, and it skips `llms/`.

@@ -5,7 +5,7 @@
 ## Requirements
 
 - [Bun](https://bun.sh) 1.5.0 (see `packageManager` in `package.json`)
-- Node.js 24.2 or later in the 24 line (CI uses the version in `.node-version`)
+- Node.js 24.22.1 or later in the 24 line (CI uses the version in `.node-version`)
 - Git (the license, agent file and docs checks ask it which files are in the
   repository)
 
@@ -35,7 +35,8 @@ Use `bun run test`, not `bun test`: the tests run on Vitest.
 ## Try the extension
 
 1. Run `bun run build`. It writes `apps/shield/.output/chrome-mv3` and
-   `apps/shield/.output/edge-mv3`.
+   `apps/shield/.output/edge-mv3`. The extension blocks nothing yet: the
+   rules it will use are built next to these folders and are not part of them.
 2. Open `chrome://extensions` in Chrome, or `edge://extensions` in Edge, and
    turn on developer mode.
 3. Choose **Load unpacked** and select the folder for that browser.
@@ -43,6 +44,30 @@ Use `bun run test`, not `bun test`: the tests run on Vitest.
 The texts of the extension are in
 `apps/shield/public/_locales/en/messages.json`. English is the only language so
 far.
+
+## The blocking rules
+
+`bun run build` first turns the pinned filter lists in `apps/shield/lists`
+into one declarativeNetRequest ruleset in `apps/shield/.output/rules`. It
+prints how many list rules were converted, joined, kept for the pop-up guard or
+skipped, with the types, and writes the same to `report.txt` there.
+`skipped-rules.txt` names each skipped rule.
+
+The build fails when a list is not the pinned one, or when the ruleset is empty
+or holds more than 20,000 static or 1,000 regular expression rules.
+
+To load the built ruleset in Chrome and Edge and check that each holds every
+rule and blocks what it should, run this after a build. It needs both browsers
+installed, starts them without a window, each with a new profile that it
+removes, and sends no request off your computer for the pages it tests:
+
+```sh
+bun run --cwd apps/shield check:load
+```
+
+Add `--browser chrome` or `--browser edge` for one of them. With `--plant`
+it puts a rule the browsers cannot take into a copy of the ruleset, and has to
+fail. CI does not run this check.
 
 ## Change these docs
 

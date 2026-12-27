@@ -11,6 +11,32 @@ The look of the popup and settings page is in [`.design/extension.md`](../../../
 - An extension Microsoft has not validated for mobile shows a warning, and one developer has waited more than a month for validation ([issue 938](https://github.com/microsoft/MicrosoftEdge-Extensions/issues/938)).
 - **Consequence:** without publishing to Edge Add-ons, ordinary Android users have no supported way to install it. This is accepted: in this version Android is only tested. Publishing on Edge Add-ons is decided after the desktop version works.
 
+## Lists to rules
+
+Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
+20261226221057190:
+
+- **Lists are committed** in `apps/shield/lists` and pinned by sha256, so a
+  build downloads nothing.
+- **One ruleset** holds both lists. Exceptions apply across the lists, and rules
+  of both lists can join.
+- **Joining** covers block, allow and other rules whose URL filter is exactly
+  `||host^` and whose action, priority and other conditions are equal. An IP
+  address is not joined, because `requestDomains` matches names.
+- **Measured:** 86,985 list rules give 4,216 static rules, 7 of them with a
+  regular expression. Chrome and Edge 159 hold all 4,216 without a warning.
+- **Regular expressions** are checked with `@adguard/re2-wasm`, without which
+  the converter rejects every one of them. With it, 14 remain that are too large
+  for the browser.
+- **Skipped request rules,** so these requests are treated as if the rule were
+  not there: 14 regular expressions too large for the browser, 15 redirects to
+  a file the extension would have to hold, and one `$csp` exception. Hiding
+  rules and their exceptions wait for slice 4.
+- **Pop-up rules** are written to `popup-rules.json` for the pop-up guard of
+  slice 5, with their exceptions and any `$all` rule.
+- **The ruleset is built, not yet shipped.** Slice 2 puts it into the
+  extension, with its permissions and notices.
+
 ## Risks
 
 - **Pop-up rule 4 blocks something wanted.** Reduced by "Open anyway" and the site switch; criterion 5 guards the known cases.
