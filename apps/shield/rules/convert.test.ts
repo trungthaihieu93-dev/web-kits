@@ -58,6 +58,121 @@ describe("the conversion", () => {
     expect(result.rules).toHaveLength(1);
   });
 
+  it.each([
+    ["last", "||a.example.com^$document,popup", "main_frame"],
+    ["first", "||a.example.com^$popup,document", "main_frame"],
+    [
+      "in the middle",
+      "||a.example.com^$third-party,popup,document",
+      "main_frame",
+    ],
+    ["with a frame", "/earn.php?z=$popup,subdocument", "sub_frame"],
+    [
+      "with a negated type too",
+      "||a.example.com^$popup,document,~image",
+      "main_frame",
+    ],
+  ])("keeps the request part, popup %s", async (_, line, type) => {
+    const result = await convertLists(list(line));
+    expect(result.rules.map((rule) => rule.condition.resourceTypes)).toEqual([
+      [type],
+    ]);
+    expect(result.popupRules.map((rule) => rule.text)).toEqual([line]);
+    expect(result.sources).toEqual([[{ list: "a", line: 1, text: line }]]);
+    expect(result.counts).toEqual({
+      input: 1,
+      converted: 1,
+      joined: 0,
+      popupGuard: 0,
+      skipped: 0,
+    });
+  });
+
+  it("keeps a negated option that is not a type", async () => {
+    const result = await convertLists(
+      list("||a.example.com^$popup,document,~third-party,~image"),
+    );
+    expect(result.rules[0]?.condition).toMatchObject({
+      domainType: "firstParty",
+      resourceTypes: ["main_frame"],
+    });
+  });
+
+  it("keeps the request part of an exception", async () => {
+    const result = await convertLists(
+      list("@@||a.example.com^$popup,document"),
+    );
+    expect(result.rules.map((rule) => rule.action.type)).toEqual([
+      "allowAllRequests",
+    ]);
+    expect(result.popupRules).toHaveLength(1);
+  });
+
+  it.each([
+    "||a.example.com^$popup",
+    "||a.example.com^$popup,third-party",
+    "||a.example.com^$popup,~image",
+    "||a.example.com^$~third-party,popup",
+    "@@||a.example.com^$popup,generichide",
+  ])("makes no request rule of %s", async (line) => {
+    const result = await convertLists(list("/x.js", line));
+    expect(result.rules).toHaveLength(1);
+    expect(result.popupRules).toHaveLength(1);
+    expect(result.counts).toMatchObject({ popupGuard: 1, skipped: 0 });
+  });
+
+  it.each(["$all,popup", "$popup,all"])(
+    "gives %s to the guard once",
+    async (options) => {
+      const result = await convertLists(list(`||a.example.com^${options}`));
+      expect(result.popupRules).toHaveLength(1);
+      expect(result.counts).toMatchObject({ converted: 1, popupGuard: 0 });
+    },
+  );
+
+  it("counts the lines after a shortened one where they are", async () => {
+    const result = await convertLists(
+      list("||a.example.com^$popup,document", "/x.js", "/y.js"),
+    );
+    expect(result.sources.flat().map((rule) => rule.line)).toEqual([1, 2, 3]);
+  });
+
+  it("names a request part that is skipped, and still guards", async () => {
+    const result = await convertLists(
+      list("/x.js", "/a\\.example\\.com\\/.{100,}/$document,popup"),
+    );
+    expect(result.skipped.map((rule) => rule.type)).toEqual([
+      "unsupported regular expression",
+    ]);
+    expect(result.popupRules).toHaveLength(1);
+    expect(result.counts).toMatchObject({ popupGuard: 0, skipped: 1 });
+  });
+
+  it.each(["$popup", "$popup,document", "$all"])(
+    "keeps a %s rule that $badfilter cancels from the guard",
+    async (options) => {
+      const rule = `||a.example.com^${options}`;
+      const result = await convertLists(
+        list("/x.js", rule, `${rule},badfilter`),
+      );
+      expect(result.popupRules).toEqual([]);
+      expect(result.rules).toHaveLength(1);
+      expect(result.skipped.map((skip) => skip.type)).toEqual([
+        "cancelled by $badfilter",
+        "$badfilter",
+      ]);
+      expect(result.counts).toMatchObject({ input: 3, popupGuard: 0 });
+    },
+  );
+
+  it("cancels a pop-up rule of another list", async () => {
+    const result = await convertLists([
+      { id: "a", text: "/x.js\n||a.example.com^$popup" },
+      { id: "b", text: "||a.example.com^$popup,badfilter" },
+    ]);
+    expect(result.popupRules).toEqual([]);
+  });
+
   it("also gives a rule for all requests to the guard", async () => {
     const result = await convertLists(list("||a.example.com^$all"));
     expect(result.popupRules).toHaveLength(1);

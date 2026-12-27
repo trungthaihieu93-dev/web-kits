@@ -41,6 +41,7 @@ const popupOption = /[$,]popup(?:,|$)/;
 const allOption = /[$,]all(?:,|$)/;
 const hidingException =
   /[$,](?:elemhide|ehide|generichide|ghide|specifichide|shide)(?:,|$)/;
+const badFilterOption = /[$,]badfilter(?:,|$)/;
 
 // Chrome takes a regular expression only if RE2 compiles it into 2 KB. The
 // converter asks the browser, so outside one the same question goes to RE2,
@@ -95,55 +96,116 @@ function errorType(error: RuleError): string {
   return `${error.name}: ${reason}`;
 }
 
-/** Why a network rule gave neither a ruleset rule nor an error. */
-function silentType(
-  list: number,
-  offset: number,
-  text: string,
-  badFilters: Rule[],
-): string | undefined {
-  if (hidingException.test(text)) return "exception for element hiding";
-  if (/[$,]badfilter(?:,|$)/.test(text)) return "$badfilter";
-  if (badFilters.length === 0) return undefined;
-  const parsed = [Rule.createFromText(list, offset, text)].flat();
-  const cancelled = parsed.some(
-    (rule) => rule && badFilters.some((bad) => bad.negatesBadfilter(rule)),
+const parse = (list: number, offset: number, text: string): Rule[] =>
+  [Rule.createFromText(list, offset, text)].flat();
+
+/** Whether a `$badfilter` rule of the lists takes this rule out. */
+function isCancelled(text: string, badFilters: Rule[]): boolean {
+  if (badFilters.length === 0 || badFilterOption.test(text)) return false;
+  return parse(0, 0, text).some((rule) =>
+    badFilters.some((bad) => bad.negatesBadfilter(rule)),
   );
-  return cancelled ? "cancelled by $badfilter" : undefined;
 }
+
+/**
+ * The request rule inside a pop-up rule that also names request types, such as
+ * `$document,popup`: the line without `popup`. A pop-up rule with no other
+ * type has none, and without `popup` it would block far more than it says.
+ */
+function requestPart(text: string): string | undefined {
+  if (hidingException.test(text)) return undefined;
+  const without = text.replace(
+    /([$,])popup(,|$)/,
+    (_, before: string, after: string) => {
+      if (after === "") return "";
+      return before;
+    },
+  );
+  const named = parse(0, 0, without).some(
+    (rule) => rule.permittedResourceTypes.length > 0,
+  );
+  return named ? withoutNegatedTypes(without) : undefined;
+}
+
+/**
+ * Beside a named type a negated one changes nothing. The converter would read
+ * only the negated one, and block every other type.
+ */
+function withoutNegatedTypes(text: string): string {
+  const at = text.lastIndexOf("$");
+  const options = text
+    .slice(at + 1)
+    .split(",")
+    .filter(
+      (option) =>
+        !option.startsWith("~") ||
+        parse(0, 0, `||example.com^$${option}`).every(
+          (rule) => rule.restrictedResourceTypes.length === 0,
+        ),
+    );
+  return `${text.slice(0, at)}$${options.join()}`;
+}
+
+/** Why a network rule gave neither a ruleset rule nor an error. */
+function silentType(text: string, badFilters: Rule[]): string | undefined {
+  if (hidingException.test(text)) return "exception for element hiding";
+  if (badFilterOption.test(text)) return "$badfilter";
+  return isCancelled(text, badFilters) ? "cancelled by $badfilter" : undefined;
+}
+
+type NetworkRule = {
+  rule: ListRule;
+  /** The line the converter gets: the list's own, or its request part. */
+  given: string;
+};
 
 export async function convertLists(lists: List[]): Promise<Conversion> {
   if (lists.length === 0) throw new Error("There is no list to convert.");
   const texts = lists.map((list) => list.text.replace(/\r\n?/g, "\n"));
+  const badFilters = texts.flatMap((text, at) =>
+    text
+      .split("\n")
+      .filter((line) => badFilterOption.test(line) && !comment.test(line))
+      .filter((line) => !hidingRule.test(line))
+      .flatMap((line) => parse(at + 1, 0, line.trim())),
+  );
 
-  // The converter names a line by its list and its character offset.
-  const network = new Map<string, ListRule>();
+  // The converter names a line by its list and its character offset in the
+  // text it gets.
+  const network = new Map<string, NetworkRule>();
   const skipped: Skipped[] = [];
   let input = 0;
-  texts.forEach((text, at) => {
+  const given = texts.map((text, at) => {
     const list = lists[at]?.id ?? "";
     let offset = 0;
     let rules = 0;
-    text.split("\n").forEach((line, index) => {
+    const lines = text.split("\n").map((line, index) => {
       const rule = { list, line: index + 1, text: line };
-      const start = offset;
-      offset += line.length + 1;
       const trimmed = line.trim();
-      if (trimmed === "" || comment.test(trimmed)) return;
-      if (hidingRule.test(trimmed)) {
-        skipped.push({ ...rule, type: elementHiding });
-      } else {
-        network.set(`${at + 1}:${start}`, rule);
+      const isRule = trimmed !== "" && !comment.test(trimmed);
+      const hiding = isRule && hidingRule.test(trimmed);
+      let sent = line;
+      if (isRule && !hiding) {
+        if (popupOption.test(trimmed) && !isCancelled(trimmed, badFilters)) {
+          if (!badFilterOption.test(trimmed)) {
+            sent = requestPart(trimmed) ?? line;
+          }
+        }
+        network.set(`${at + 1}:${offset}`, { rule, given: sent });
       }
-      rules += 1;
+      if (hiding) skipped.push({ ...rule, type: elementHiding });
+      if (isRule) rules += 1;
+      offset += sent.length + 1;
+      return sent;
     });
     if (rules === 0) throw new Error(`The list ${list} holds no rule.`);
     input += rules;
+    return lines.join("\n");
   });
 
   const [result] = await withRegexCheck(() =>
     new FilterConverter().convert(
-      texts.map((text, at) => new Filter(at + 1, text)),
+      given.map((text, at) => new Filter(at + 1, text)),
       { combine: true, withSourceMap: true },
     ),
   );
@@ -155,7 +217,7 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
 
   const key = (list: number, offset: number) => `${list}:${offset}`;
   const lineOf = (at: string): ListRule => {
-    const rule = network.get(at);
+    const rule = network.get(at)?.rule;
     if (!rule) throw new Error(`The converter named an unknown line: ${at}`);
     return rule;
   };
@@ -186,21 +248,27 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
 
   const popupRules: ListRule[] = [];
   let popupGuard = 0;
-  const badFilters = ruleset.getBadFilterRules();
-  for (const [at, rule] of network) {
-    const [list = 0, offset = 0] = at.split(":").map(Number);
-    if (popupOption.test(rule.text)) {
-      if (used.has(at)) {
+  for (const [at, { rule, given }] of network) {
+    const popup = popupOption.test(rule.text);
+    const isBadFilter = badFilterOption.test(rule.text);
+    const cancelled = isCancelled(rule.text.trim(), badFilters);
+    const guarded =
+      !isBadFilter && !cancelled && (popup || allOption.test(rule.text.trim()));
+    if (guarded) popupRules.push(rule);
+    // Counted once: as a request rule, where there is one.
+    if (used.has(at)) {
+      if (popup && given === rule.text) {
         throw new Error(`A pop-up rule became a request rule: ${rule.text}`);
       }
-      popupRules.push(rule);
+      continue;
+    }
+    if (popup && guarded && given === rule.text) {
       popupGuard += 1;
       continue;
     }
-    if (allOption.test(rule.text)) popupRules.push(rule);
-    if (used.has(at)) continue;
-    const type =
-      refused.get(at) ?? silentType(list, offset, rule.text, badFilters);
+    const type = cancelled
+      ? "cancelled by $badfilter"
+      : (refused.get(at) ?? silentType(given.trim(), badFilters));
     if (!type) {
       throw new Error(`${rule.list}:${rule.line} is unaccounted: ${rule.text}`);
     }
