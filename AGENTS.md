@@ -91,3 +91,18 @@ no plan or phase labels in commits, code, tests or file names.
 A skill is written once in `.agents/skills/<name>/SKILL.md`. Run
 `bun run agents:sync` after a change there. The `openspec*` skills are written
 by the OpenSpec CLI (MIT); do not edit them by hand.
+
+Skills copied from other projects are listed, with every change made to them,
+in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The rules in this file
+win over any skill:
+
+- Never push to `main` and never merge a pull request, whatever a skill offers.
+- A design goes to `openspec/changes/<id>/design.md` and a task list to
+  `openspec/changes/<id>/tasks.md`, in a change that also has its proposal and
+  spec deltas. Do not save them under `docs/`, in another folder or in a
+  `TODO.md`.
+- `.superpowers/` is scratch space that Git ignores. Nothing in it is the record
+  of a spec or a task list.
+- Where a skill installs or runs with `npm` or `npx`, or runs `bun test`, use
+  this repository's Bun commands.
+- Where a skill names `superpowers:<name>`, it means the skill `<name>`.
