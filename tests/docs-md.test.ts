@@ -174,3 +174,28 @@ describe("the copy of a page", () => {
     );
   });
 });
+
+describe("the folder of the repository", () => {
+  // A loop that never ends would hang the test run, so run it on its own.
+  it("is checked when the folder is named with a trailing separator", () => {
+    const root = repository();
+    write(root, {
+      "docs/index.md": "---\ntitle: A\ndescription: B\n---\n",
+    });
+    writeDocs(root);
+    expect(docsProblems(root)).toEqual([]);
+    const script = new URL("../scripts/docs-md.ts", import.meta.url).href;
+    const output = execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "--eval",
+        `import { docsProblems } from ${JSON.stringify(script)};
+         console.log(docsProblems(process.argv[1]).length);`,
+        `${root}/`,
+      ],
+      { encoding: "utf8", timeout: 10_000 },
+    );
+    expect(output.trim()).toBe("0");
+  }, 30_000);
+});

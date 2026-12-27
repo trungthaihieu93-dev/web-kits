@@ -76,7 +76,9 @@ function present(root: string, folder: string): string[] {
 }
 
 function isLink(root: string, file: string): boolean {
-  for (let path = join(root, file); path !== root; path = dirname(path)) {
+  // Without this a root that ends in a separator is never reached.
+  const top = resolve(root);
+  for (let path = join(top, file); path !== top; path = dirname(path)) {
     if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
       return true;
     }
