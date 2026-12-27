@@ -10,7 +10,7 @@
 | `docs/`           | The pages of the docs                                                       | MIT     |
 | `llms/`           | Plain copies of those pages, written by `bun run docs:md`                   | MIT     |
 | `scripts/`        | The repository checks and the docs copies                                   | MIT     |
-| `tests/`          | Tests of those scripts, of the test setup and of the CI workflow            | MIT     |
+| `tests/`          | Tests of those scripts, of the lint and test setup and of CI                | MIT     |
 | `stubs/sharp/`    | An empty package that keeps the `sharp` image library out of installs       | MIT     |
 | `.principles/`    | Rules, each with why and how it is checked                                  |         |
 | `.design/`        | Layout and approved designs                                                 |         |

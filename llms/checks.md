@@ -16,6 +16,9 @@ frozen lockfile and then runs these, in this order.
 | `bun run test`           | A test fails                                                                                 |
 | `bun run build`          | The extension for Chrome or Edge, or the docs site, does not build                           |
 
+Biome does not format the pages in `docs/`, because it would rewrite their
+front matter, and it skips `llms/`.
+
 The tests also fail when the CI workflow leaves out one of the check, lint,
 type check, test or build commands, can skip or forgive a step, uses an action
 that is not pinned to a commit, or may write to the repository.
