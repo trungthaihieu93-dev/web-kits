@@ -101,3 +101,61 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## ecc
+
+Six skills, one `SKILL.md` each, under `.agents/skills` and `.claude/skills` are
+taken from [ecc](https://github.com/affaan-m/ECC), tag `v2.2.3`, commit
+`c05b2d6614f62f6db0047669aa4eefb223d478f9`.
+
+| Skill            | Why it was taken                                              |
+| ---------------- | ------------------------------------------------------------- |
+| `vite-patterns`  | Vite builds the extension.                                    |
+| `react-patterns` | The popup and the shared components are React.                |
+| `react-testing`  | It covers component tests with Testing Library and Vitest.    |
+| `frontend-a11y`  | The popup and the shared components have to be accessible.    |
+| `e2e-testing`    | It has Playwright patterns for testing in real browser pages. |
+| `bun-runtime`    | Bun installs the dependencies and runs the scripts.           |
+
+Parts of them do not fit this repository, such as Next.js and server
+components, and the `npm`, `npx` and `bun test` commands. The rules in
+[`AGENTS.md`](AGENTS.md) win over them.
+
+Left out: every other file of that repository, among them its hooks, MCP
+configuration, installers, scripts, rules, agents, commands and other skills.
+`LICENSE` is reproduced below.
+
+Changed, only to remove or rewrite references to what was left out:
+
+- `vite-patterns` and `frontend-a11y`: removed the "Related Skills" section.
+- `react-patterns`: removed the "Related" section, the link to
+  `rules/react/hooks.md` and the line linking the `accessibility` skill.
+- `react-testing`: removed the line linking the `accessibility` skill and, under
+  "Related", the rules, agents, commands and the `accessibility` and
+  `tdd-workflow` skills.
+
+`e2e-testing` and `bun-runtime` are unchanged.
+
+```text
+MIT License
+
+Copyright (c) 2026 Affaan Mustafa
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
