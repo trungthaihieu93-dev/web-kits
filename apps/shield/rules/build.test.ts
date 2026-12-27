@@ -109,6 +109,12 @@ describe("the build of the rules", () => {
     );
   });
 
+  it("leaves alone the files of the folder that it did not write", () => {
+    const folder = lists("/banner.js");
+    expect(run(folder, folder).status).toBe(0);
+    expect(readFileSync(join(folder, "a.txt"), "utf8")).toBe("/banner.js");
+  });
+
   it("fails over the budget and leaves no ruleset, not even an old one", () => {
     const paths = Array.from(
       { length: maxStaticRules + 1 },

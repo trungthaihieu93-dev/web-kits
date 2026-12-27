@@ -50,8 +50,8 @@ far.
 `bun run build` first turns the pinned filter lists in `apps/shield/lists`
 into one declarativeNetRequest ruleset in `apps/shield/.output/rules`. It
 prints how many list rules were converted, joined, kept for the pop-up guard or
-skipped, with the types, and writes the same to `report.txt` there.
-`skipped-rules.txt` names each skipped rule.
+skipped, with the types. A build that passes writes the same to `report.txt`
+there, and names each skipped rule in `skipped-rules.txt`.
 
 The build fails when a list is not the pinned one, or when the ruleset is empty
 or holds more than 20,000 static or 1,000 regular expression rules.
