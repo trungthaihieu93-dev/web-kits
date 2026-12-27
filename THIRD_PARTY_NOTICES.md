@@ -62,6 +62,9 @@ Left out:
   pollutes when no test ran.
 - `skills/writing-skills/render-graphs.js`: it writes into the skill folder,
   which then fails `check:agents`.
+- `skills/writing-skills/references/anthropic-best-practices.md`: it appears to
+  come from Anthropic's documentation, and it could not be confirmed that the
+  license below covers it. The owner can ask to have it back.
 
 Changed, only to remove or rewrite references to what was left out:
 
@@ -78,6 +81,9 @@ Changed, only to remove or rewrite references to what was left out:
   is replaced by the steps to do the same search by hand.
 - `writing-skills/references/flowcharts.md`: removed the paragraph and commands
   for `render-graphs.js`.
+- `writing-skills/SKILL.md`: the pointer to the left-out best-practices file is
+  now a link to the official page,
+  <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>.
 
 Kept as written: `finishing-a-development-branch` also looks for folders under
 `.superpowers/brainstorm/`, which only the left-out server would write.
