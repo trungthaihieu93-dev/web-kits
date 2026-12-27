@@ -120,9 +120,21 @@ function notice(pinned: PinnedList[]): string {
   ].join("\n");
 }
 
+// What a build writes, and so what it may remove: `--out` can name a folder
+// that holds other files too.
+const outputs = [
+  "ads.json",
+  "sources.json",
+  "popup-rules.json",
+  "skipped-rules.txt",
+  "report.txt",
+  "NOTICE.txt",
+  "LICENSE",
+] as const;
+
 export async function build(lists: string, out: string): Promise<string[]> {
   // Nothing of an earlier build may pass for the result of this one.
-  rmSync(out, { recursive: true, force: true });
+  for (const name of outputs) rmSync(join(out, name), { force: true });
   const read = readLists(lists);
   const conversion = await convertLists(read.lists);
   const text = report(read.pinned, conversion);
@@ -131,7 +143,7 @@ export async function build(lists: string, out: string): Promise<string[]> {
   if (problems.length > 0) return problems;
 
   mkdirSync(out, { recursive: true });
-  const write = (name: string, content: string) =>
+  const write = (name: (typeof outputs)[number], content: string) =>
     writeFileSync(join(out, name), content);
   write("ads.json", `${JSON.stringify(conversion.rules)}\n`);
   write("sources.json", `${JSON.stringify(conversion.sources)}\n`);
