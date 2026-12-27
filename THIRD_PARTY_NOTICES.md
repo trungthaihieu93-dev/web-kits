@@ -58,6 +58,10 @@ Left out:
   `server.cjs`, `start-server.sh` and `stop-server.sh`): they run a local web
   server.
 - `skills/brainstorming/visual-companion.md`, which describes that server.
+- `skills/systematic-debugging/find-polluter.sh`: it can report that no test
+  pollutes when no test ran.
+- `skills/writing-skills/render-graphs.js`: it writes into the skill folder,
+  which then fails `check:agents`.
 
 Changed, only to remove or rewrite references to what was left out:
 
@@ -70,6 +74,10 @@ Changed, only to remove or rewrite references to what was left out:
   plugin, and the fallback now reads the skill from `.agents/skills/`.
 - `writing-skills/references/discovery.md`: removed the references to
   `tests/skill-size/test-skill-size.sh`.
+- `systematic-debugging/root-cause-tracing.md`: the call to `find-polluter.sh`
+  is replaced by the steps to do the same search by hand.
+- `writing-skills/references/flowcharts.md`: removed the paragraph and commands
+  for `render-graphs.js`.
 
 Kept as written: `finishing-a-development-branch` also looks for folders under
 `.superpowers/brainstorm/`, which only the left-out server would write.
