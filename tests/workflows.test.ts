@@ -65,7 +65,7 @@ describe("GitHub workflows", () => {
 
 describe("the CI job", () => {
   // Everything else in `scripts` checks or builds, so CI has to run it.
-  const byHand = ["format", "agents:sync", "openspec"];
+  const byHand = ["format", "docs:dev", "docs:md", "agents:sync", "openspec"];
   const manifest = JSON.parse(
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
   );
@@ -123,10 +123,13 @@ describe("the CI job", () => {
     expect(manifest.scripts[name]).not.toMatch(/\||;|(?<!&)&(?!&)/);
   });
 
-  it.each(["AGENTS.md", "README.md"])("has each command in %s", (file) => {
-    const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-    for (const name of Object.keys(manifest.scripts)) {
-      expect(text).toContain(`bun run ${name}`);
-    }
-  });
+  it.each(["AGENTS.md", "docs/getting-started.md"])(
+    "has each command in %s",
+    (file) => {
+      const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+      for (const name of Object.keys(manifest.scripts)) {
+        expect(text).toContain(`bun run ${name}`);
+      }
+    },
+  );
 });

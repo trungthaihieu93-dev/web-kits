@@ -6,10 +6,7 @@ are in [`.principles/`](../.principles/README.md); behavior is specified in
 
 ## Layout
 
-`apps/shield` is a WXT extension (Manifest V3) that shows a React popup. It
-takes its components from `packages/ui`, which exports TypeScript and CSS
-source with no build step of its own, so whatever uses it has to be built by
-Vite. Turbo runs the build and type check across the workspaces.
+What each folder holds is in [`docs/layout.md`](../docs/layout.md).
 
 ## Pages
 

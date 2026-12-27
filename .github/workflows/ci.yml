@@ -27,6 +27,7 @@ jobs:
       - run: bun run check:licenses
       - run: bun run check:agents
       - run: bun run check:specs
+      - run: bun run check:docs
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test

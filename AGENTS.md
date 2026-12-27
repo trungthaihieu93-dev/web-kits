@@ -16,8 +16,11 @@ builds for Chrome and Edge and opens its popup, and blocks nothing yet.
 | Path              | Holds                                                         |
 | ----------------- | ------------------------------------------------------------- |
 | `apps/shield/`    | The extension, built with WXT. GPL-3.0                        |
+| `apps/docs/`      | The docs site, built with Starlight. MIT                      |
 | `packages/ui/`    | Shared interface components on Astryx. MIT                    |
-| `scripts/`        | The repository checks                                         |
+| `docs/`           | The pages of the docs                                         |
+| `llms/`           | Generated plain copies of them; never edit it                 |
+| `scripts/`        | The repository checks and the docs copies                     |
 | `tests/`          | Tests of those checks and of the CI workflow                  |
 | `.principles/`    | Rules, each with why and how it is checked                    |
 | `.design/`        | Layout and approved designs                                   |
@@ -37,16 +40,25 @@ bun install --frozen-lockfile
 bun run check:licenses   # the MIT and GPL-3.0 line
 bun run check:agents     # agent files agree, specs have one home
 bun run check:specs      # every spec and proposed change is valid
+bun run check:docs       # llms/ matches docs/
 bun run lint             # `bun run format` fixes what it can
 bun run typecheck
 bun run test             # Vitest; do not use `bun test`
-bun run build            # Chrome and Edge builds of the extension
+bun run build            # Chrome and Edge builds, and the docs site
+bun run docs:dev         # serve the docs site
+bun run docs:md          # write llms/ again after a change in docs/
 bun run agents:sync      # copy the skills for Claude Code
 bun run openspec         # the pinned OpenSpec CLI, for example `bun run openspec list`
 ```
 
-CI runs the install, the three `check:` commands, lint, type check, test and
+CI runs the install, the four `check:` commands, lint, type check, test and
 build.
+
+## Docs
+
+- To read the docs, start at `llms/llms.txt`. It lists a plain copy of every
+  page.
+- To change them, edit `docs/`, run `bun run docs:md` and commit both.
 
 ## Specs and plans
 
