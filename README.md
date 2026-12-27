@@ -63,6 +63,8 @@ The type check skips plain JavaScript files and these folders: `node_modules`, `
 
 Shared packages are released under the [MIT License](LICENSE). The extension in `apps/shield` is released under [GPL-3.0](apps/shield/LICENSE).
 
+Material written by others is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 `bun run check:licenses` guards the line between the two, and CI runs it. It fails when:
 
 - a package in `packages/` is not `"license": "MIT"`;
