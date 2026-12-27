@@ -1,0 +1,26 @@
+{
+  "lists": [
+    {
+      "id": "easylist",
+      "name": "EasyList",
+      "file": "easylist.txt",
+      "source": "https://easylist.to/easylist/easylist.txt",
+      "version": "202612270814",
+      "date": "2026-12-27",
+      "license": "GPL-3.0-or-later",
+      "attribution": "The EasyList authors (https://easylist.to/). Dual licensed; used here under the GPL.",
+      "sha256": "f8ff7b57531c870a70f0564c5fec891348e32437a8886600ccf31eb4b9d22da2"
+    },
+    {
+      "id": "abpvn",
+      "name": "ABPVN List",
+      "file": "abpvn.txt",
+      "source": "https://raw.githubusercontent.com/abpvn/abpvn/ea993d984b88dc6dece3d91cd5d1833f248dba1a/filter/abpvn.txt",
+      "version": "20261226221057190",
+      "date": "2026-12-26",
+      "license": "GPL-3.0-only",
+      "attribution": "Copyright: ABPVN (https://abpvn.com/).",
+      "sha256": "3426a929faa6f39a6604c9c210d9b7d44161a6553ee950beaf7bcb24e3ccbf55"
+    }
+  ]
+}
