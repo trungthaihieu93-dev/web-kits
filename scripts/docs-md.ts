@@ -60,7 +60,8 @@ function readPage(root: string, path: string): Page | string {
     path,
     title: title.trim(),
     description: description.trim(),
-    body: (found[2] ?? "").trim(),
+    // Spaces at the start of the first line can make it a code block.
+    body: (found[2] ?? "").replace(/^\n+/, "").trimEnd(),
   };
 }
 
