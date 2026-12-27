@@ -15,7 +15,7 @@
   "scripts": {
     "lint": "biome ci --error-on-warnings .",
     "format": "biome check --write .",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "node scripts/check-typecheck.ts && tsc -p tsconfig.json && turbo run typecheck",
     "test": "vitest run",
     "build": "turbo run build"
   },
