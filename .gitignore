@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.output/
+.wxt/
+.turbo/
+.astro/
+coverage/
+*.log
+.DS_Store
