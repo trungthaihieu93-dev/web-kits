@@ -1,0 +1,12 @@
+# web-kits
+
+> Toolkits, utilities and browser extensions for daily web browsing
+
+## Pages
+
+- [web-kits](index.md): Toolkits, utilities and browser extensions for daily web browsing
+- [Checks](checks.md): What fails a change, on your computer and in CI
+- [Getting started](getting-started.md): Requirements, commands, loading the extension and reading the docs
+- [Layout](layout.md): What each folder of the repository holds
+- [Licenses](licenses.md): The line between the MIT packages and the GPL-3.0 extension
+- [Working with agents](working-with-agents.md): Where coding agents find the rules, skills and specs
