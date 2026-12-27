@@ -397,7 +397,7 @@ if (import.meta.main) {
     console.error("--browser is chrome or edge");
     process.exit(1);
   }
-  const folder = resolve(values.rules ?? join(app, ".output", "rules"));
+  const folder = resolve(values.rules ?? join(app, ".output", "shield-rules"));
   let failed = false;
   for (const name of chosen) {
     const problems = await check(name, folder, values.plant ?? false);
