@@ -130,6 +130,11 @@ describe("skills", () => {
     ]);
   });
 
+  it("need no metadata", () => {
+    const text = "---\nname: a\ndescription: Third party.\n---\n";
+    expect(problems({ [source]: text, [copy]: text })).toEqual([]);
+  });
+
   it("need a SKILL.md", () => {
     const files = {
       ".agents/skills/b/notes.md": "x",
@@ -164,8 +169,9 @@ describe("skills", () => {
   });
 });
 
-describe("the skills of this repository", () => {
-  const skills = globSync("{.agents,.claude}/skills/*/SKILL.md");
+// The OpenSpec CLI writes this metadata; other skills need none.
+describe("the OpenSpec skills of this repository", () => {
+  const skills = globSync("{.agents,.claude}/skills/openspec*/SKILL.md");
 
   it("are there", () => {
     expect(skills.length).toBeGreaterThan(0);
