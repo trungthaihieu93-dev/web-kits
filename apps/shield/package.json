@@ -1,0 +1,23 @@
+{
+  "name": "@web-kits/shield",
+  "version": "0.0.1",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "build": "wxt build -b chrome --mv3 && wxt build -b edge --mv3",
+    "typecheck": "wxt prepare && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@web-kits/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@wxt-dev/module-react": "1.2.2",
+    "vite": "8.4.6",
+    "wxt": "0.21.5"
+  }
+}

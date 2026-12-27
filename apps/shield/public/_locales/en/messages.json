@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Shield"
+  },
+  "extDescription": {
+    "message": "An early version that does not block anything yet."
+  },
+  "statusTitle": {
+    "message": "Nothing is being blocked"
+  },
+  "statusDetail": {
+    "message": "This early version of Shield cannot block ads or pop-ups yet."
+  }
+}
