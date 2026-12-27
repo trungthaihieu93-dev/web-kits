@@ -161,3 +161,16 @@ describe("the docs copies", () => {
     expect(docsProblems(join(root, "."))).toEqual([]);
   });
 });
+
+describe("the copy of a page", () => {
+  it("keeps the indentation of its first line", () => {
+    const root = repository({
+      "docs/index.md":
+        "---\ntitle: A\ndescription: B\n---\n\n\n    code\n\nText.\n\n",
+    });
+    writeDocs(root);
+    expect(readFileSync(join(root, "llms/index.md"), "utf8")).toBe(
+      "# A\n\n> B\n\n    code\n\nText.\n",
+    );
+  });
+});
