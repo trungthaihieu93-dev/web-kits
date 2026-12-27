@@ -44,7 +44,7 @@ Chrome on mobile, Edge on iOS, publishing to a store, any promise about YouTube 
 
 ## Still open, blocks no slice except 7
 
-- Which often-visited sites with annoying pop-ups should be added to the public pages? Work starts with the pages above.
+- Which often-visited sites with annoying pop-ups should be added to the public pages? Work starts with the public pages named in the ad-blocking spec.
 - Which Android 11+ device with Edge Canary is used for slice 7? To be tried later.
 
 ## Not checked

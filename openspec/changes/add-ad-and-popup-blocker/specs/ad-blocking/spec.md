@@ -1,8 +1,12 @@
+## Purpose
+
+Say what happens to listed ads, their empty boxes and the time a page takes to load.
+
 ## ADDED Requirements
 
 ### Requirement: Listed ads are blocked
 
-With the extension on and ads enabled, the extension SHALL stop listed ads from loading and SHALL leave ordinary requests alone.
+With the extension on for the site and ads enabled, the extension SHALL stop listed ads from loading and SHALL leave ordinary requests alone.
 
 #### Scenario: Test pages
 
@@ -17,7 +21,7 @@ With the extension on and ads enabled, the extension SHALL stop listed ads from 
 
 ### Requirement: Empty ad boxes are hidden
 
-The extension SHALL hide the boxes of listed ads without changing other content.
+With the extension on for the site and ads enabled, the extension SHALL hide the boxes of listed ads without changing other content.
 
 #### Scenario: Criterion 3
 
@@ -27,7 +31,7 @@ The extension SHALL hide the boxes of listed ads without changing other content.
 
 ### Requirement: Page load stays fast
 
-The extension SHALL add at most 100 ms to the median load time (proposed).
+The extension SHALL add at most 100 ms to the median load time of the test page (proposed).
 
 #### Scenario: Criterion 12
 

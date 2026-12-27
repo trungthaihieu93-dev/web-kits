@@ -1,3 +1,7 @@
+## Purpose
+
+Say which permissions the extension requests and what never leaves the device.
+
 ## ADDED Requirements
 
 ### Requirement: Only these permissions

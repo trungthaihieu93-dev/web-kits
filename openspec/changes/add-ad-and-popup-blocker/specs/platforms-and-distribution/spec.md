@@ -1,3 +1,7 @@
+## Purpose
+
+Say how Edge on Android is tested and what a build must contain before it is handed out.
+
 ## ADDED Requirements
 
 ### Requirement: Edge on Android is tested

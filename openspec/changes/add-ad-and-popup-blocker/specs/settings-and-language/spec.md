@@ -1,3 +1,7 @@
+## Purpose
+
+Say what the settings page holds, which languages are used and how it works on a phone.
+
 ## ADDED Requirements
 
 ### Requirement: Settings page
@@ -11,7 +15,7 @@ The extension SHALL have a settings page.
 
 ### Requirement: Two languages
 
-The popup and settings SHALL be in Vietnamese or English, following the browser.
+The popup and settings SHALL be in Vietnamese or English, following the browser, and in English for any other browser language (proposed).
 
 #### Scenario: Language of the browser
 
@@ -26,7 +30,7 @@ The popup and settings SHALL be in Vietnamese or English, following the browser.
 
 ### Requirement: Usable on a phone
 
-Everything SHALL work at 360 px width by touch.
+On a phone, everything SHALL work at 360 px width by touch.
 
 #### Scenario: On a phone
 

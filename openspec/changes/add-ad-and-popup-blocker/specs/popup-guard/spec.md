@@ -1,8 +1,12 @@
+## Purpose
+
+Say which windows opened by a page are kept from staying open and which keep working.
+
 ## ADDED Requirements
 
 ### Requirement: Unwanted windows do not stay open
 
-With pop-ups enabled, a tab or window opened **by the page** MUST NOT stay open when one of the rules below is true.
+With the extension on for the site and pop-ups enabled, a tab or window opened **by the page** MUST NOT stay open when one of the rules below is true. The windows of "Wanted windows keep working" are closed by rule 1 only.
 
 #### Scenario: Rule 1
 

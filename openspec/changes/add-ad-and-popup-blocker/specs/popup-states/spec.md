@@ -1,3 +1,7 @@
+## Purpose
+
+Say what the popup and the icon show in each state, and how pause, sites and the first run behave.
+
 ## ADDED Requirements
 
 ### Requirement: One state at a time
@@ -42,13 +46,13 @@ The popup SHALL show exactly one state. If several apply, the first of the scena
 
 #### Scenario: Criterion 6
 
-- **WHEN** Each state in the table is brought about; "problem" once with the ad rules failing, once with the pop-up guard failing, once with limited site access; "off" also during a pause
+- **WHEN** Each state above is brought about; "problem" once with the ad rules failing, once with the pop-up guard failing, once with limited site access; "off" also during a pause
 - **THEN** it passes if: The popup shows that state and names the failing part; off and on again during a pause gives on; blocking behaves accordingly after a reload
 - **Proof:** Video
 
 ### Requirement: Popup controls and partial states
 
-The popup SHALL offer its controls and SHALL say what is off or what fails.
+In the On state the popup SHALL offer all its controls, and in any other state the ones that state allows. It SHALL say which part is off, or in a problem what is not working.
 
 #### Scenario: Controls
 
@@ -72,7 +76,7 @@ The popup SHALL offer its controls and SHALL say what is off or what fails.
 
 ### Requirement: Count on the icon
 
-The number on the icon SHALL be the sum of the two counts in the popup (proposed).
+While the extension is on for the page and has a count above zero, the number on the icon SHALL be the sum of the two counts in the popup, and otherwise the icon SHALL show no number (proposed).
 
 #### Scenario: Number on the icon
 
@@ -125,7 +129,7 @@ The popup MUST NOT reload a page by itself.
 
 ### Requirement: First run
 
-After installation the extension SHALL be on and SHALL explain itself once.
+After installation the extension SHALL be on, with ads and pop-ups enabled, and SHALL explain itself once, when the popup is first opened.
 
 #### Scenario: First opening
 

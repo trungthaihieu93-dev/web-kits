@@ -1,3 +1,7 @@
+## Purpose
+
+Say which filter lists the extension is built from and how they become its rules.
+
 ## ADDED Requirements
 
 ### Requirement: Pinned filter lists
@@ -21,7 +25,7 @@ The build SHALL turn pinned versions of EasyList and ABPVN into the rules of the
 #### Scenario: Coverage of Vietnamese sites
 
 - **WHEN** coverage is judged
-- **THEN** ABPVN names all six Vietnamese news sites listed below; EasyList names one of them. That shows coverage exists, not that it is complete. [hostsVN](https://github.com/bigdargon/hostsVN) (MIT) is a possible addition if ABPVN proves thin. EasyPrivacy (57,249 rules) is about trackers, which this version does not block, and is left out.
+- **THEN** ABPVN names all six Vietnamese news sites listed in the ad-blocking spec; EasyList names one of them. That shows coverage exists, not that it is complete. [hostsVN](https://github.com/bigdargon/hostsVN) (MIT) is a possible addition if ABPVN proves thin. EasyPrivacy (57,249 rules) is about trackers, which this version does not block, and is left out.
 
 #### Scenario: Updates
 
