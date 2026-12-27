@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -30,6 +31,14 @@ const workflows: Workflow[] = readdirSync(directory)
   .filter((name) => /\.ya?ml$/.test(name))
   .map((name) => parse(readFileSync(new URL(name, directory), "utf8")));
 const jobs = workflows.flatMap((workflow) => Object.values(workflow.jobs));
+
+// What has to run for every pull request and every change to main.
+const gate = { pull_request: null, push: { branches: ["main"] } };
+const gatedSteps = (all: Workflow[]) =>
+  all
+    .filter((workflow) => isDeepStrictEqual(workflow.on, gate))
+    .flatMap((workflow) => Object.values(workflow.jobs))
+    .flatMap((job) => job.steps ?? []);
 
 describe("GitHub workflows", () => {
   it("can only read the repository", () => {
@@ -68,14 +77,26 @@ describe("the CI job", () => {
     .flatMap((job) => job.steps ?? []);
 
   it.each(checked)("runs %s", (name) => {
-    expect(steps.map((step) => step.run)).toContain(`bun run ${name}`);
+    const runs = gatedSteps(workflows).map((step) => step.run);
+    expect(runs).toContain(`bun run ${name}`);
+  });
+
+  it("does not count a workflow with other triggers", () => {
+    const workflow = (on: unknown, run: string) => ({
+      on,
+      jobs: { a: { steps: [{ run }] } },
+    });
+    const all = [
+      workflow(gate, "gated"),
+      workflow({ workflow_dispatch: null }, "by hand"),
+      workflow({ ...gate, workflow_dispatch: null }, "also by hand"),
+      workflow({ pull_request: null }, "no push"),
+    ];
+    expect(gatedSteps(all)).toEqual([{ run: "gated" }]);
   });
 
   it("runs for every pull request and every change to main", () => {
-    expect(workflows.map((workflow) => workflow.on)).toContainEqual({
-      pull_request: null,
-      push: { branches: ["main"] },
-    });
+    expect(workflows.map((workflow) => workflow.on)).toContainEqual(gate);
   });
 
   it("skips no job or step and forgives none", () => {
