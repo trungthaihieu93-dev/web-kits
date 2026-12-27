@@ -10,8 +10,21 @@ type Step = {
   if?: unknown;
   "continue-on-error"?: unknown;
 };
-type Job = { uses?: string; permissions?: unknown; steps?: Step[] };
-type Workflow = { permissions?: unknown; jobs: Record<string, Job> };
+type Job = {
+  uses?: string;
+  permissions?: unknown;
+  steps?: Step[];
+  if?: unknown;
+  needs?: unknown;
+  defaults?: unknown;
+  "continue-on-error"?: unknown;
+};
+type Workflow = {
+  on?: unknown;
+  defaults?: unknown;
+  permissions?: unknown;
+  jobs: Record<string, Job>;
+};
 
 const workflows: Workflow[] = readdirSync(directory)
   .filter((name) => /\.ya?ml$/.test(name))
@@ -58,15 +71,35 @@ describe("the CI job", () => {
     expect(steps.map((step) => step.run)).toContain(`bun run ${name}`);
   });
 
-  it("skips no step and forgives none", () => {
+  it("runs for every pull request and every change to main", () => {
+    expect(workflows.map((workflow) => workflow.on)).toContainEqual({
+      pull_request: null,
+      push: { branches: ["main"] },
+    });
+  });
+
+  it("skips no job or step and forgives none", () => {
+    for (const entry of [...jobs, ...steps]) {
+      expect(entry.if).toBeUndefined();
+      expect(entry["continue-on-error"]).toBeUndefined();
+    }
+    // A job that waits for a skipped one is skipped too.
+    for (const job of jobs) expect(job.needs).toBeUndefined();
+  });
+
+  // A shell of one's own can throw a command's exit code away.
+  it("runs each command in the default shell and folder", () => {
+    for (const entry of [...workflows, ...jobs]) {
+      expect(entry.defaults).toBeUndefined();
+    }
     for (const step of steps) {
-      expect(step.if).toBeUndefined();
-      expect(step["continue-on-error"]).toBeUndefined();
+      expect(step).not.toHaveProperty("shell");
+      expect(step).not.toHaveProperty("working-directory");
     }
   });
 
   it.each(checked)("hides no failure of %s", (name) => {
-    expect(manifest.scripts[name]).not.toMatch(/\|\||;/);
+    expect(manifest.scripts[name]).not.toMatch(/\||;|(?<!&)&(?!&)/);
   });
 
   it.each(["AGENTS.md", "README.md"])("has each command in %s", (file) => {
