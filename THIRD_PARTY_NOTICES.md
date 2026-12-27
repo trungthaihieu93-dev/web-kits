@@ -2,6 +2,25 @@
 
 Material in this repository that was written by others, with its license.
 
+## Filter lists
+
+The files in `apps/shield/lists` are unchanged copies. The blocking rules are
+generated from them, and both are distributed under GPL-3.0, whose text is in
+[`apps/shield/LICENSE`](apps/shield/LICENSE).
+
+- `easylist.txt`: [EasyList](https://easylist.to/), copyright The EasyList
+  authors (https://easylist.to/). Dual licensed under
+  [GPLv3+ or CC BY-SA 3.0+](https://easylist.to/pages/licence.html); used here
+  under the GPL.
+- `abpvn.txt`: [ABPVN List](https://github.com/abpvn/abpvn), copyright ABPVN
+  (https://abpvn.com/),
+  [GPLv3](https://github.com/abpvn/abpvn/blob/master/LICENSE).
+
+The rules are converted with
+[`@adguard/dnr-converter`](https://github.com/AdguardTeam/tsurlfilter)
+3.0.1, GPL-3.0-only, which is used when the extension is built and is not part
+of it.
+
 ## OpenSpec
 
 The files under `.agents/skills/openspec*` and `.claude/skills/openspec*` are
