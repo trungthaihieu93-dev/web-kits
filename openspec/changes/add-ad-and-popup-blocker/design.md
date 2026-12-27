@@ -23,7 +23,7 @@ Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
 - **Joining** covers block, allow and other rules whose URL filter is exactly
   `||host^` and whose action, priority and other conditions are equal. An IP
   address is not joined, because `requestDomains` matches names.
-- **Measured:** 86,985 list rules give 4,216 static rules, 7 of them with a
+- **Measured:** 86,981 list rules give 4,216 static rules, 7 of them with a
   regular expression. Chrome and Edge 159 hold all 4,216 without a warning.
 - **Regular expressions** are checked with `@adguard/re2-wasm`, without which
   the converter rejects every one of them. With it, 14 remain that are too large
