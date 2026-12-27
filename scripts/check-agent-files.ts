@@ -9,8 +9,7 @@ import {
   readFileSync,
   realpathSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
 import { parse } from "yaml";
 import { repositoryFiles } from "./repository.ts";
 
@@ -243,7 +242,7 @@ export function syncSkills(root: string): string[] {
   return written;
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
+if (import.meta.main) {
   const root = realpathSync(process.cwd());
   if (process.argv.includes("--sync")) {
     for (const file of syncSkills(root)) console.log(`wrote ${file}`);

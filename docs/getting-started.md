@@ -7,7 +7,7 @@ description: Requirements, commands, loading the extension and reading the docs
 ## Requirements
 
 - [Bun](https://bun.sh) 1.5.0 (see `packageManager` in `package.json`)
-- Node.js 24 (CI uses the version in `.node-version`)
+- Node.js 24.2 or later in the 24 line (CI uses the version in `.node-version`)
 - Git (the license, agent file and docs checks ask it which files are in the
   repository)
 

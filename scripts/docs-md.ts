@@ -9,7 +9,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { repositoryFiles } from "./repository.ts";
 
@@ -185,7 +184,7 @@ export function writeDocs(root: string): string[] {
   return written;
 }
 
-if (import.meta.url === pathToFileURL(resolve(process.argv[1] ?? "")).href) {
+if (import.meta.main) {
   const root = realpathSync(process.cwd());
   const args = process.argv.slice(2);
   // A misspelled `--check` must not turn into a write.
