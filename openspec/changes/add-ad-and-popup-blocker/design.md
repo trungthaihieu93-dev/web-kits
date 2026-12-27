@@ -23,8 +23,8 @@ Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
 - **Joining** covers block, allow and other rules whose URL filter is exactly
   `||host^` and whose action, priority and other conditions are equal. An IP
   address is not joined, because `requestDomains` matches names.
-- **Measured:** 86,981 list rules give 4,216 static rules, 7 of them with a
-  regular expression. Chrome and Edge 159 hold all 4,216 without a warning.
+- **Measured:** 86,981 list rules give 4,217 static rules, 7 of them with a
+  regular expression. Chrome and Edge 159 hold all 4,217 without a warning.
 - **Regular expressions** are checked with `@adguard/re2-wasm`, without which
   the converter rejects every one of them. With it, 14 remain that are too large
   for the browser.
@@ -33,7 +33,9 @@ Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
   a file the extension would have to hold, and one `$csp` exception. Hiding
   rules and their exceptions wait for slice 4.
 - **Pop-up rules** are written to `popup-rules.json` for the pop-up guard of
-  slice 5, with their exceptions and any `$all` rule.
+  slice 5, with their exceptions and any `$all` rule. A pop-up rule that also
+  names a request type, such as `$document,popup`, becomes a request rule too;
+  8 lines do. A rule that `$badfilter` cancels reaches neither.
 - **The ruleset is built, not yet shipped.** Slice 2 puts it into the
   extension, with its permissions and notices.
 
