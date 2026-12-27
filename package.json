@@ -18,8 +18,10 @@
     "typecheck": "node scripts/check-typecheck.ts && tsc -p tsconfig.json && turbo run typecheck",
     "test": "vitest run",
     "check:licenses": "node scripts/check-license-boundary.ts",
+    "check:agents": "node scripts/check-agent-files.ts",
     "check:specs": "OPENSPEC_TELEMETRY=0 openspec validate --all --strict --no-interactive",
     "build": "turbo run build",
+    "agents:sync": "node scripts/check-agent-files.ts --sync",
     "openspec": "OPENSPEC_TELEMETRY=0 openspec"
   },
   "devDependencies": {

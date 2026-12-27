@@ -4,7 +4,12 @@ import { parse } from "yaml";
 
 const directory = new URL("../.github/workflows/", import.meta.url);
 
-type Step = { uses?: string };
+type Step = {
+  uses?: string;
+  run?: string;
+  if?: unknown;
+  "continue-on-error"?: unknown;
+};
 type Job = { uses?: string; permissions?: unknown; steps?: Step[] };
 type Workflow = { permissions?: unknown; jobs: Record<string, Job> };
 
@@ -32,6 +37,42 @@ describe("GitHub workflows", () => {
     expect(actions.length).toBeGreaterThan(0);
     for (const action of actions) {
       expect(action).toMatch(/@[0-9a-f]{40}$/);
+    }
+  });
+});
+
+describe("the CI job", () => {
+  // Everything else in `scripts` checks or builds, so CI has to run it.
+  const byHand = ["format", "agents:sync", "openspec"];
+  const manifest = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const checked = Object.keys(manifest.scripts).filter(
+    (name) => !byHand.includes(name),
+  );
+  const steps = workflows
+    .flatMap((workflow) => Object.values(workflow.jobs))
+    .flatMap((job) => job.steps ?? []);
+
+  it.each(checked)("runs %s", (name) => {
+    expect(steps.map((step) => step.run)).toContain(`bun run ${name}`);
+  });
+
+  it("skips no step and forgives none", () => {
+    for (const step of steps) {
+      expect(step.if).toBeUndefined();
+      expect(step["continue-on-error"]).toBeUndefined();
+    }
+  });
+
+  it.each(checked)("hides no failure of %s", (name) => {
+    expect(manifest.scripts[name]).not.toMatch(/\|\||;/);
+  });
+
+  it.each(["AGENTS.md", "README.md"])("has each command in %s", (file) => {
+    const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    for (const name of Object.keys(manifest.scripts)) {
+      expect(text).toContain(`bun run ${name}`);
     }
   });
 });
