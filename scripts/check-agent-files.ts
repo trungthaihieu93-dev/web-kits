@@ -102,15 +102,27 @@ function extraInstructionProblems(files: string[]): string[] {
   });
 }
 
+function isMapping(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function skillProblem(folder: string, text: string): string | undefined {
   const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)?.[1];
-  let data: { name?: unknown; description?: unknown } | null = null;
+  let data: {
+    name?: unknown;
+    description?: unknown;
+    metadata?: unknown;
+  } | null = null;
   try {
     data = front === undefined ? null : parse(front);
   } catch {
     data = null;
   }
   if (!data) return "has no readable front matter";
+  // An indented block that lost its indentation leaves the key with no value.
+  if ("metadata" in data && !isMapping(data.metadata)) {
+    return '"metadata" must be a mapping';
+  }
   if (data.name !== folder) return `"name" must be "${folder}"`;
   if (typeof data.description !== "string" || !data.description.trim()) {
     return 'needs a "description"';
@@ -198,20 +210,31 @@ export function agentFileProblems(root: string): string[] {
   ];
 }
 
+function throwOnLink(root: string, file: string): void {
+  for (let path = join(root, file); path !== root; path = dirname(path)) {
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error(`${file}: a link is in the way`);
+    }
+  }
+}
+
 /** Copies the skills for Claude Code. It never deletes anything. */
 export function syncSkills(root: string): string[] {
+  const pairs = presentFiles(root)
+    .filter(
+      (file) =>
+        (file.startsWith(sourceSkills) || `${file}/` === sourceSkills) &&
+        !looseFiles.has(file),
+    )
+    .map((file) => [file, copiedSkills + file.slice(sourceSkills.length)]);
+  // Reading through a link would publish a file from somewhere else, and
+  // writing through one would change it. Refuse before anything is copied.
+  for (const file of pairs.flat()) throwOnLink(root, file);
+
   const written: string[] = [];
-  for (const file of presentFiles(root)) {
-    if (!file.startsWith(sourceSkills) || looseFiles.has(file)) continue;
-    const copy = copiedSkills + file.slice(sourceSkills.length);
+  for (const [file = "", copy = ""] of pairs) {
     const from = join(root, file);
     const to = join(root, copy);
-    // Writing through a link would change a file somewhere else.
-    for (let path = to; path !== root; path = dirname(path)) {
-      if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
-        throw new Error(`${copy}: a link is in the way`);
-      }
-    }
     if (existsSync(to) && readFileSync(to).equals(readFileSync(from))) continue;
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);

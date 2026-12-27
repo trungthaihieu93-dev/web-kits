@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+  existsSync,
+  globSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { agentFileProblems, syncSkills } from "../scripts/check-agent-files.ts";
 import { repository, write } from "./fixture-repository.ts";
 
@@ -137,6 +144,10 @@ describe("skills", () => {
     ["---\nname: b\ndescription: x\n---\n", '"name" must be "a"'],
     ["---\nname: a\n---\n", '"description"'],
     ["---\nname: a\ndescription: ' '\n---\n", '"description"'],
+    ...["", " x", " [x]"].map((value) => [
+      `---\nname: a\ndescription: x\nmetadata:${value}\nauthor: y\n---\n`,
+      '"metadata" must be a mapping',
+    ]),
   ])("need the front matter agents read: %j", (text, message) => {
     expect(problems({ [source]: text, [copy]: text })).toEqual([
       expect.stringContaining(message),
@@ -150,6 +161,21 @@ describe("skills", () => {
     expect(agentFileProblems(root)).toEqual([
       `${copy}: must be a file, not a link`,
     ]);
+  });
+});
+
+describe("the skills of this repository", () => {
+  const skills = globSync("{.agents,.claude}/skills/*/SKILL.md");
+
+  it("are there", () => {
+    expect(skills.length).toBeGreaterThan(0);
+  });
+
+  it.each(skills)("keep their metadata as a mapping: %s", (file) => {
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(readFileSync(file, "utf8"));
+    expect(parse(front?.[1] ?? "").metadata).toEqual(
+      expect.objectContaining({ author: "openspec" }),
+    );
   });
 });
 
@@ -211,6 +237,42 @@ describe("sync", () => {
     ).toBe("kept");
     expect(syncSkills(root)).toEqual([]);
   });
+
+  it.each(["apps", ".agents/skills/b"])(
+    "copies nothing when a linked folder is among the sources: %s",
+    (kind) => {
+      const root = agents({
+        ".agents/skills/a/references/new.md": "new",
+        "elsewhere/SKILL.md": "private",
+      });
+      const link =
+        kind === "apps" ? ".agents/skills/a/linked" : ".agents/skills/b";
+      symlinkSync(join(root, "elsewhere"), join(root, link), "junction");
+      expect(() => syncSkills(root)).toThrow("a link is in the way");
+      expect(existsSync(join(root, ".claude/skills/a/references/new.md"))).toBe(
+        false,
+      );
+    },
+  );
+
+  it.runIf(process.platform !== "win32")(
+    "does not copy the target of a linked file",
+    () => {
+      const root = agents({
+        ".agents/skills/a/first.md": "new",
+        "elsewhere.txt": "private",
+      });
+      symlinkSync(
+        join(root, "elsewhere.txt"),
+        join(root, ".agents/skills/a/z.md"),
+      );
+      expect(() => syncSkills(root)).toThrow(
+        ".agents/skills/a/z.md: a link is in the way",
+      );
+      expect(existsSync(join(root, ".claude/skills/a/first.md"))).toBe(false);
+      expect(existsSync(join(root, ".claude/skills/a/z.md"))).toBe(false);
+    },
+  );
 
   it("does not write through a link", () => {
     const root = agents({ "elsewhere/keep.txt": "x" });
