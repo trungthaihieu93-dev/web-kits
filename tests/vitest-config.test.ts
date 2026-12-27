@@ -25,11 +25,11 @@ it("leaves the tests of other worktrees alone", () => {
     ],
     { cwd: root, encoding: "utf8" },
   );
-  // Windows may spell the temporary folder two ways, so compare below it.
+  // The paths are relative on one system and climb out and back on another.
   const folder = basename(root);
   const files = listed
     .trim()
     .split(/\r?\n/)
-    .map((file) => file.slice(file.indexOf(folder)));
-  expect(files).toEqual([`${folder}/tests/own.test.ts`]);
+    .map((file) => file.split(`${folder}/`).at(-1));
+  expect(files).toEqual(["tests/own.test.ts"]);
 }, 30_000);
