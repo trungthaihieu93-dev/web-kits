@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -98,8 +99,8 @@ describe("the build of the rules", () => {
 
   it("writes the ruleset with its notices", () => {
     const folder = lists("||a.example.com^\n");
-    const out = join(folder, "out");
-    expect(run(folder, out).status).toBe(0);
+    const out = join(folder, "out", "shield-rules");
+    expect(run(folder, join(folder, "out")).status).toBe(0);
     expect(
       JSON.parse(readFileSync(join(out, "ads.json"), "utf8")),
     ).toHaveLength(1);
@@ -109,23 +110,62 @@ describe("the build of the rules", () => {
     );
   });
 
-  it("leaves alone the files of the folder that it did not write", () => {
-    const folder = lists("/banner.js");
-    expect(run(folder, folder).status).toBe(0);
-    expect(readFileSync(join(folder, "a.txt"), "utf8")).toBe("/banner.js");
-  });
+  const overBudget = () =>
+    lists(
+      Array.from(
+        { length: maxStaticRules + 1 },
+        (_, at) => `/banner-${at}.`,
+      ).join("\n"),
+    );
+  // Names a build writes, and names it reads as an earlier build.
+  const theirs = ["LICENSE", "NOTICE.txt", "report.txt", "ads.json"];
+  const plant = (folder: string) => {
+    mkdirSync(folder, { recursive: true });
+    for (const name of theirs) writeFileSync(join(folder, name), "theirs");
+  };
+  const untouched = (folder: string) => {
+    for (const name of theirs) {
+      expect(readFileSync(join(folder, name), "utf8")).toBe("theirs");
+    }
+  };
+
+  it.each([
+    ["passes", () => lists("/banner.js"), 0],
+    ["fails", overBudget, 1],
+  ])(
+    "leaves the files of the folder alone when it %s",
+    (_, input, status) => {
+      const out = lists("/unused");
+      plant(out);
+      expect(run(input(), out).status).toBe(status);
+      untouched(out);
+    },
+    120_000,
+  );
+
+  it.each([
+    ["passing", () => lists("/banner.js")],
+    ["failing", overBudget],
+  ])(
+    "refuses a %s build over a folder of that name it did not make",
+    (_, input) => {
+      const out = lists("/unused");
+      const folder = join(out, "shield-rules");
+      plant(folder);
+      const result = run(input(), out);
+      expect(result.stderr).toContain("holds files that no build made");
+      expect(result.status).toBe(1);
+      untouched(folder);
+    },
+    120_000,
+  );
 
   it("fails over the budget and leaves no ruleset, not even an old one", () => {
-    const paths = Array.from(
-      { length: maxStaticRules + 1 },
-      (_, at) => `/banner-${at}.`,
-    );
-    const folder = lists(paths.join("\n"));
-    const out = join(folder, "out");
+    const out = lists("/unused");
     expect(run(lists("/banner.js"), out).status).toBe(0);
-    const result = run(folder, out);
+    const result = run(overBudget(), out);
     expect(result.stderr).toContain("Over budget: 20001 static rules");
     expect(result.status).toBe(1);
-    expect(existsSync(join(out, "ads.json"))).toBe(false);
+    expect(existsSync(join(out, "shield-rules", "ads.json"))).toBe(false);
   }, 120_000);
 });

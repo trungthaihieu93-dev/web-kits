@@ -2,10 +2,15 @@
 // was skipped. It fails when a list is missing or is not the pinned one.
 //
 //   node rules/build.ts [--lists <folder>] [--out <folder>]
+//
+// It writes into the folder `shield-rules` inside `--out`, and touches that
+// folder only when it is empty or an earlier build made it.
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -82,7 +87,7 @@ export function report(pinned: PinnedList[], conversion: Conversion): string {
     line(counts.input, "rules in the lists"),
     line(counts.converted, "converted to a rule of their own"),
     line(counts.joined, "joined with rules that differ only by host"),
-    line(counts.popupGuard, "pop-up rules, kept for the pop-up guard"),
+    line(counts.popupGuard, "pop-up rules, for the pop-up guard only"),
     line(counts.skipped, "skipped"),
     "",
     "Skipped, by type",
@@ -96,7 +101,7 @@ export function report(pinned: PinnedList[], conversion: Conversion): string {
     ),
     line(
       popupRules.length - counts.popupGuard,
-      "rules of the ruleset also given to the pop-up guard ($all)",
+      "rules counted above, also given to the pop-up guard",
     ),
     "",
   ].join("\n");
@@ -120,8 +125,12 @@ function notice(pinned: PinnedList[]): string {
   ].join("\n");
 }
 
-// What a build writes, and so what it may remove: `--out` can name a folder
-// that holds other files too.
+/** The folder of its own that a build writes into, inside `--out`. */
+export const outputFolder = "shield-rules";
+// Says that a build made the folder, and so may remove its own files there.
+const marker = ".built-by-rules-build";
+
+// What a build writes, and so what it may remove.
 const outputs = [
   "ads.json",
   "sources.json",
@@ -133,18 +142,29 @@ const outputs = [
 ] as const;
 
 export async function build(lists: string, out: string): Promise<string[]> {
+  const folder = join(out, outputFolder);
+  if (
+    existsSync(folder) &&
+    readdirSync(folder).length > 0 &&
+    !existsSync(join(folder, marker))
+  ) {
+    return [`${folder}: holds files that no build made; nothing was changed`];
+  }
   // Nothing of an earlier build may pass for the result of this one.
-  for (const name of outputs) rmSync(join(out, name), { force: true });
+  for (const name of outputs) rmSync(join(folder, name), { force: true });
   const read = readLists(lists);
   const conversion = await convertLists(read.lists);
   const text = report(read.pinned, conversion);
   console.log(text);
   const problems = budgetProblems(conversion.rules);
-  if (problems.length > 0) return problems;
+  if (problems.length > 0) {
+    return problems.map((problem) => `Over budget: ${problem}`);
+  }
 
-  mkdirSync(out, { recursive: true });
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, marker), "");
   const write = (name: (typeof outputs)[number], content: string) =>
-    writeFileSync(join(out, name), content);
+    writeFileSync(join(folder, name), content);
   write("ads.json", `${JSON.stringify(conversion.rules)}\n`);
   write("sources.json", `${JSON.stringify(conversion.sources)}\n`);
   write("popup-rules.json", `${JSON.stringify(conversion.popupRules)}\n`);
@@ -156,7 +176,7 @@ export async function build(lists: string, out: string): Promise<string[]> {
   );
   write("report.txt", text);
   write("NOTICE.txt", notice(read.pinned));
-  copyFileSync(join(app, "LICENSE"), join(out, "LICENSE"));
+  copyFileSync(join(app, "LICENSE"), join(folder, "LICENSE"));
   return [];
 }
 
@@ -166,8 +186,8 @@ if (import.meta.main) {
   });
   const problems = await build(
     resolve(values.lists ?? join(app, "lists")),
-    resolve(values.out ?? join(app, ".output", "rules")),
+    resolve(values.out ?? join(app, ".output")),
   );
-  for (const problem of problems) console.error(`Over budget: ${problem}`);
+  for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
 }
