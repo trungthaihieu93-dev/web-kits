@@ -14,3 +14,7 @@ One slice for each pull request. The criteria are the scenarios named "Criterion
 ## Order
 
 Slice 1 comes first because it carries the largest technical risk. Slices 4 and 5 can follow 2 in either order. Slice 7 can start with any build from slice 2 on, once there is a device.
+
+## Not in a slice
+
+The 15 redirect rules of the lists (`$rewrite=abp-resource:`) stay skipped: they need replacement files shipped in the extension, and no slice builds them. The rules report counts them.
