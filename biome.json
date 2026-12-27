@@ -6,8 +6,9 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!.agents/skills", "!.claude/skills"]
+    "includes": ["**", "!.agents/skills", "!.claude/skills", "!llms"]
   },
+  "overrides": [{ "includes": ["docs/**"], "formatter": { "enabled": false } }],
   "formatter": {
     "indentStyle": "space"
   },
