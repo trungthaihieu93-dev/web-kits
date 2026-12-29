@@ -339,6 +339,8 @@ async function siteNames(
   writeFileSync(file, "<!doctype html><title>A file</title>");
   for (const [address, site] of [
     ["http://deep.sub.example.org/plain", "example.org"],
+    // A host written with its closing dot is the same site.
+    ["http://dotted.example.org./plain", "example.org"],
     ["http://shop.example.com.vn/plain", "example.com.vn"],
     ["http://192.168.1.20/plain", "192.168.1.20"],
     ["http://[::1]/plain", "[::1]"],
