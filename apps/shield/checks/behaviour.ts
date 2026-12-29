@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import type { Browser, BrowserName, Page } from "../rules/browser.ts";
 import {
@@ -22,6 +23,7 @@ import {
   clickButton,
   clickSwitch,
   closePopup,
+  fromServiceWorker,
   loaded,
   openPopup,
   pause,
@@ -33,6 +35,14 @@ import {
 } from "./drive.ts";
 
 const testPage = "http://news.test/ads.html";
+// Two hosts of one site, and a host of another under the same suffix.
+const hostA = "http://a.example.com.vn/ads.html?ads=3";
+const hostB = "http://b.example.com.vn/ads.html?ads=2";
+const otherSite = "http://other.com.vn/ads.html?ads=4";
+// The test page lists its outcomes in the order of their text.
+const outcomes = (ads: string) => [ads, "10 ordinary loaded"].sort().join(", ");
+const allLoaded = (ads: number) => outcomes(`${ads} ad loaded`);
+const allBlocked = (ads: number) => outcomes(`${ads} ad blocked`);
 let failures = 0;
 
 function expect(what: string, got: unknown, wanted: unknown): void {
@@ -107,6 +117,20 @@ const rulesets = async (browser: Browser, id: string) =>
     "chrome.declarativeNetRequest.getEnabledRulesets()",
   );
 
+/** Presses a control of the popup and waits for what it says then. */
+async function press(popup: Page, label: string, then: string): Promise<void> {
+  const isSwitch = await popup.evaluate<boolean>(
+    `![...document.querySelectorAll("button")].some((b) =>
+       b.innerText.includes(${JSON.stringify(label)}))`,
+  );
+  await (isSwitch ? clickSwitch : clickButton)(popup, label);
+  await until(
+    then,
+    () => textOf(popup),
+    (text) => text.includes(then),
+  );
+}
+
 async function reloadTab(tab: Page, url: string): Promise<string> {
   await tab.evaluate(
     `document.body.dataset.done = ""; location.assign(${JSON.stringify(url)})`,
@@ -175,6 +199,36 @@ async function icon(
     const itsPopup = await openPopup(browser, id, site);
     expect("popup there", (await facts(itsPopup)).count, "3");
     await closePopup(browser, itsPopup);
+    const a = await browser.open(hostA);
+    await loaded(a);
+    const b = await browser.open(hostB);
+    await loaded(b);
+    const other = await browser.open(otherSite);
+    await loaded(other);
+    await reads("icon on a host of the site, 3 ads", hostA, "3");
+    let control = await openPopup(browser, id, a);
+    await press(control, "Block on example.com.vn", "Off on example.com.vn");
+    await reads("icon with the site off, before a reload", hostA, "");
+    await reads("icon on its other host, not reloaded", hostB, "");
+    await reads("icon on another site", otherSite, "4");
+    await press(control, "Turn on for this site", "Blocking ads only");
+    await reads("icon once the site is on again", hostA, "3");
+    await reads("and on its other host", hostB, "2");
+    await press(control, "Block on example.com.vn", "Off on example.com.vn");
+    await closePopup(browser, control);
+    await reloadTab(a, hostA);
+    await reads(
+      "icon after a reload with the site off: nothing let through is counted",
+      hostA,
+      "",
+    );
+    control = await openPopup(browser, id, other);
+    await press(control, "Pause for", "Paused until");
+    await reads("icon on another site during a pause", otherSite, "");
+    await press(control, "Resume now", "Blocking ads only");
+    await reads("icon once resumed", otherSite, "4");
+    await reads("icon of the site that is off, still none", hostA, "");
+    await closePopup(browser, control);
     await tab.evaluate("location.assign('http://news.test/plain')");
     await reads("icon on a page without ads", "http://news.test/plain", "");
     const popup = await openPopup(browser, id, second);
@@ -189,6 +243,296 @@ async function icon(
     await browser.close();
     web.close();
   }
+}
+
+/** What is stored and held for the site switch and the pause. */
+const choices = (page: Page) =>
+  page.evaluate<{
+    sites: string[];
+    rules: number;
+    workerRules: number;
+    pausedUntil: number;
+    alarm: number | null;
+  }>(`(async () => {
+    const stored = await chrome.storage.local.get(["offSites", "pausedUntil"]);
+    const api = chrome.declarativeNetRequest;
+    return {
+      sites: stored.offSites ?? [],
+      rules: (await api.getDynamicRules()).length,
+      workerRules: (await api.getSessionRules()).length,
+      pausedUntil: stored.pausedUntil ?? 0,
+      alarm: (await chrome.alarms.get("pause"))?.scheduledTime ?? null,
+    };
+  })()`);
+
+async function siteSwitch(browser: Browser, id: string): Promise<void> {
+  console.log(" the site switch");
+  // The ads switch was left off above.
+  let tab = await browser.open(testPage);
+  let popup = await openPopup(browser, id, tab);
+  await press(popup, "Block ads", "Blocking ads only");
+  await closePopup(browser, popup);
+  const a = await browser.open(hostA);
+  expect("a.example.com.vn", await loaded(a), allBlocked(3));
+  popup = await openPopup(browser, id, a);
+  await press(popup, "Block on example.com.vn", "Off on example.com.vn");
+  expect("off for the site", await facts(popup), {
+    title: "Off on example.com.vn",
+    switches: ["Shield on everywhere: on"],
+    reload: true,
+    failed: false,
+  });
+  await closePopup(browser, popup);
+  expect("a.example.com.vn, reloaded", await reloadTab(a, hostA), allLoaded(3));
+  const b = await browser.open(hostB);
+  expect("b.example.com.vn", await loaded(b), allLoaded(2));
+  tab = await browser.open(otherSite);
+  expect("other.com.vn", await loaded(tab), allBlocked(4));
+  popup = await openPopup(browser, id, b);
+  expect("popup on b", (await facts(popup)).title, "Off on example.com.vn");
+  await closePopup(browser, popup);
+  const local = await browser.open("http://localhost/plain");
+  expect(
+    "a service worker, site on",
+    await fromServiceWorker(local),
+    "blocked",
+  );
+  popup = await openPopup(browser, id, local);
+  await press(popup, "Block on localhost", "Off on localhost");
+  expect(
+    "a service worker, site off",
+    await fromServiceWorker(local),
+    "loaded",
+  );
+  await press(popup, "Turn on for this site", "Blocking ads only");
+  expect("and on again", await fromServiceWorker(local), "blocked");
+
+  console.log(" master switch, pause and site off together");
+  await closePopup(browser, popup);
+  popup = await openPopup(browser, id, a);
+  const step = async (label: string, then: string) => {
+    await press(popup, label, then);
+    expect(`"${label}"`, (await facts(popup)).title.startsWith(then), true);
+  };
+  await step("Shield on everywhere", "Off everywhere");
+  await step("Turn on everywhere", "Off on example.com.vn");
+  await step("Pause for", "Paused until");
+  await step("Resume now", "Off on example.com.vn");
+  await step("Turn on for this site", "Blocking ads only");
+  await step("Pause for", "Paused until");
+  await step("Resume now", "Blocking ads only");
+  await step("Block on example.com.vn", "Off on example.com.vn");
+  await step("Shield on everywhere", "Off everywhere");
+  await step("Turn on everywhere", "Off on example.com.vn");
+  await closePopup(browser, popup);
+}
+
+/** The name, or the state, each kind of address gets. */
+async function siteNames(
+  browser: Browser,
+  id: string,
+  name: BrowserName,
+  folder: string,
+): Promise<void> {
+  console.log(" names of sites");
+  const file = join(folder, "page.html");
+  writeFileSync(file, "<!doctype html><title>A file</title>");
+  for (const [address, site] of [
+    ["http://deep.sub.example.org/plain", "example.org"],
+    ["http://shop.example.com.vn/plain", "example.com.vn"],
+    ["http://192.168.1.20/plain", "192.168.1.20"],
+    ["http://[::1]/plain", "[::1]"],
+    ["http://localhost/plain", "localhost"],
+    ["http://com.vn/plain", "com.vn"],
+  ] as const) {
+    const tab = await browser.open(address);
+    const popup = await openPopup(browser, id, tab);
+    const { title, switches } = await facts(popup);
+    const off = site === "example.com.vn";
+    expect(
+      address,
+      off ? title : switches[0],
+      off ? `Off on ${site}` : `Block on ${site}: on`,
+    );
+    await closePopup(browser, popup);
+  }
+  // An address that stands for one host only is off for that host only.
+  for (const [own, site, other] of [
+    ["http://com.vn/", "com.vn", "http://news.com.vn/"],
+    ["http://192.168.1.20/", "192.168.1.20", "http://192.168.1.21/"],
+    ["http://[::1]/", "[::1]", "http://news.test/"],
+  ] as const) {
+    const tab = await browser.open(`${own}ads.html?ads=2`);
+    await loaded(tab);
+    let popup = await openPopup(browser, id, tab);
+    await press(popup, `Block on ${site}`, `Off on ${site}`);
+    await closePopup(browser, popup);
+    expect(
+      `${own} off`,
+      await reloadTab(tab, `${own}ads.html?ads=2`),
+      allLoaded(2),
+    );
+    const next = await browser.open(`${other}ads.html?ads=2`);
+    expect(`${other} still on`, await loaded(next), allBlocked(2));
+    popup = await openPopup(browser, id, tab);
+    await press(popup, "Turn on for this site", "Blocking ads only");
+    await closePopup(browser, popup);
+  }
+  for (const address of [`${name}://extensions/`, pathToFileURL(file).href]) {
+    const tab = await browser.open(address);
+    const popup = await openPopup(browser, id, tab);
+    expect(
+      address.startsWith("file") ? "a file page" : address,
+      (await facts(popup)).title,
+      "Cannot run on this page",
+    );
+    await closePopup(browser, popup);
+  }
+}
+
+/** A name that a wider site which is off covers, and the ads switch off. */
+async function coveredAndAdsOff(browser: Browser, id: string): Promise<void> {
+  console.log(" a host that a wider site covers");
+  for (const [wide, name, narrow] of [
+    ["localhost", "localhost", "app.localhost"],
+    ["console.aws.amazonaws.com", "amazonaws.com", "bucket.s3.amazonaws.com"],
+  ] as const) {
+    const above = await browser.open(`http://${wide}/ads.html?ads=2`);
+    await loaded(above);
+    let popup = await openPopup(browser, id, above);
+    await press(popup, `Block on ${name}`, `Off on ${name}`);
+    await closePopup(browser, popup);
+    const under = `http://${narrow}/ads.html?ads=3`;
+    const tab = await browser.open(under);
+    expect(`${narrow} is let through`, await loaded(tab), allLoaded(3));
+    popup = await openPopup(browser, id, tab);
+    expect("and says so", (await facts(popup)).title, `Off on ${name}`);
+    await press(popup, "Turn on for this site", "Blocking ads only");
+    await closePopup(browser, popup);
+    expect(
+      `${narrow} turned on there`,
+      await reloadTab(tab, under),
+      allBlocked(3),
+    );
+  }
+
+  console.log(" the ads switch off");
+  const tab = await browser.open("http://news.test/ads.html?ads=3&for=ads-off");
+  await loaded(tab);
+  const popup = await openPopup(browser, id, tab);
+  await press(popup, "Block ads", "Nothing is being blocked");
+  await press(popup, "Block on news.test", "Off on news.test");
+  expect(
+    "off for a site claims nothing for other sites",
+    (await textOf(popup)).includes("nothing is blocked on other sites either"),
+    true,
+  );
+  await press(popup, "Pause for", "Paused until");
+  expect(
+    "a pause promises no blocking after it",
+    (await textOf(popup)).includes("nothing will be blocked then"),
+    true,
+  );
+  await press(popup, "Resume now", "Off on news.test");
+  await press(popup, "Turn on for this site", "Nothing is being blocked");
+  await press(popup, "Block ads", "Blocking ads only");
+  await closePopup(browser, popup);
+}
+
+async function pauses(browser: Browser, id: string): Promise<void> {
+  const paused = `${otherSite}&for=pause`;
+  console.log(" the pause");
+  const tab = await browser.open(paused);
+  await loaded(tab);
+  let popup = await openPopup(browser, id, tab);
+  const before = Date.now();
+  await press(popup, "Pause for", "Paused until");
+  expect("paused", await facts(popup), {
+    title: (await facts(popup)).title,
+    switches: [],
+    reload: true,
+    failed: false,
+  });
+  const held = await choices(popup);
+  expect(
+    "the end is 30 minutes after the press",
+    held.pausedUntil >= before + 1_800_000 &&
+      held.pausedUntil <= Date.now() + 1_800_000,
+    true,
+  );
+  expect("the alarm is at the end", held.alarm, held.pausedUntil);
+  await closePopup(browser, popup);
+  expect("another site", await reloadTab(tab, paused), allLoaded(4));
+  const own = await browser.open("chrome://version/");
+  popup = await openPopup(browser, id, own);
+  expect(
+    "on a browser page",
+    (await textOf(popup)).includes("Paused until"),
+    true,
+  );
+  await press(popup, "Resume now", "Shield on everywhere");
+  await closePopup(browser, popup);
+  expect("resumed", await reloadTab(tab, paused), allBlocked(4));
+  const a = await browser.open(hostA);
+  expect("the site that was off stays off", await loaded(a), allLoaded(3));
+}
+
+async function limitedAccess(
+  browser: Browser,
+  id: string,
+  name: BrowserName,
+): Promise<void> {
+  const limited = `${otherSite}&for=access`;
+  console.log(" limited access to sites");
+  const settings = await browser.open(`${name}://extensions/`);
+  const access = (hostAccess: string) =>
+    settings.evaluate(
+      `chrome.developerPrivate.updateExtensionConfiguration(
+         { extensionId: "${id}", hostAccess: "${hostAccess}" })`,
+    );
+  const tab = await browser.open(limited);
+  await loaded(tab);
+  await access("ON_CLICK");
+  await pause(1000);
+  expect("nothing is blocked", await reloadTab(tab, limited), allLoaded(4));
+  // With access on "On click", the browser answers the first click on the icon
+  // itself, asking for a reload, and opens no popup.
+  const first = await openPopup(browser, id, tab).then(
+    () => "a popup",
+    () => "no popup",
+  );
+  expect("the first click", first, "no popup");
+  // That reload lets the extension work on this tab for as long as it stays on
+  // the site, which is why the popup only says that ads may not be blocked.
+  expect("after it", await reloadTab(tab, limited), allBlocked(4));
+  const popup = await openPopup(browser, id, tab);
+  expect("limited access", await facts(popup), {
+    title: "Limited on other.com.vn",
+    switches: [],
+    reload: false,
+    failed: false,
+  });
+  await clickButton(popup, "Open extension details");
+  const opened = await until(
+    "the page of the extension",
+    async () =>
+      (
+        await browser.send<{ targetInfos: { url: string }[] }>(
+          "Target.getTargets",
+        )
+      ).targetInfos.map((target) => target.url),
+    (urls) => urls.some((url) => url.endsWith(`extensions/?id=${id}`)),
+  ).then(
+    () => true,
+    () => false,
+  );
+  expect("Open extension details opens it", opened, true);
+  await access("ON_ALL_SITES");
+  await pause(1000);
+  expect("all sites again", await reloadTab(tab, limited), allBlocked(4));
+  const again = await openPopup(browser, id, tab);
+  expect("popup then", (await facts(again)).title, "Blocking ads only");
+  await closePopup(browser, again);
 }
 
 async function check(name: BrowserName): Promise<void> {
@@ -227,7 +571,11 @@ async function check(name: BrowserName): Promise<void> {
     console.log(" count");
     const tab = await browser.open(testPage);
     expect("test page", await loaded(tab), "10 ad blocked, 10 ordinary loaded");
-    const on = ["Block ads: on", "Shield on everywhere: on"];
+    const on = [
+      "Block on news.test: on",
+      "Block ads: on",
+      "Shield on everywhere: on",
+    ];
     const show = async (what: string, on_: Page, wanted: object) => {
       const popup = await openPopup(browser, id, on_);
       expect(what, await facts(popup), wanted);
@@ -272,7 +620,11 @@ async function check(name: BrowserName): Promise<void> {
     );
     const adsOff = {
       title: "Nothing is being blocked",
-      switches: ["Block ads: off", "Shield on everywhere: on"],
+      switches: [
+        "Block on news.test: on",
+        "Block ads: off",
+        "Shield on everywhere: on",
+      ],
       reload: true,
       failed: false,
     };
@@ -367,7 +719,19 @@ async function check(name: BrowserName): Promise<void> {
     });
     await closePopup(browser, popup);
 
-    console.log(" browser restart, with ads off");
+    await siteSwitch(browser, id);
+    await siteNames(browser, id, name, folder);
+    await coveredAndAdsOff(browser, id);
+    await pauses(browser, id);
+    await limitedAccess(browser, id, name);
+
+    console.log(" browser restart, with ads off, a site off and a pause");
+    const keep = await browser.open(`chrome-extension://${id}/manifest.json`);
+    const pausedUntil = Date.now() + 30 * 60_000;
+    await keep.evaluate(
+      `chrome.storage.local.set({ ads: false, offSites: ["example.com.vn"],
+         pausedUntil: ${pausedUntil} })`,
+    );
     await browser.close();
     browser = start(name, web.port, { profile }, args);
     const kept = (await installed()).includes(id);
@@ -395,6 +759,13 @@ async function check(name: BrowserName): Promise<void> {
         await loaded(later),
         "10 ad loaded, 10 ordinary loaded",
       );
+      expect("the choices after the restart", await choices(look), {
+        sites: ["example.com.vn"],
+        rules: 1,
+        workerRules: 1,
+        pausedUntil,
+        alarm: pausedUntil,
+      });
     } else {
       console.log(
         "  NOT CHECKED: this browser removes an extension loaded over DevTools",
@@ -419,6 +790,20 @@ async function check(name: BrowserName): Promise<void> {
     };
     expect("new version", await update("0.0.2"), "0.0.2");
     expect("rulesets after the update", await rulesets(browser, id), []);
+    const afterUpdate = await browser.open(
+      `chrome-extension://${id}/manifest.json`,
+    );
+    const carried = await choices(afterUpdate);
+    expect("the site after the update", carried.sites, ["example.com.vn"]);
+    expect(
+      "its rules after the update",
+      [carried.rules, carried.workerRules],
+      [1, 1],
+    );
+    if (kept) {
+      expect("the pause after the update", carried.pausedUntil, pausedUntil);
+      expect("and its alarm", carried.alarm, pausedUntil);
+    }
     // The same update without the worker's own code shows what it prevents.
     const script = join(extension, "background.js");
     const code = readFileSync(script, "utf8");
@@ -432,6 +817,29 @@ async function check(name: BrowserName): Promise<void> {
     writeFileSync(script, code);
     await update("0.0.4");
     expect("the worker puts the choice back", await rulesets(browser, id), []);
+
+    console.log(" a pause that ends by itself");
+    const page = await browser.open(`chrome-extension://${id}/manifest.json`);
+    // An end 45 seconds away instead of 30 minutes: the alarm is the same.
+    const end = Date.now() + 45_000;
+    await page.evaluate(
+      `chrome.storage.local.set({ ads: true, offSites: [], pausedUntil: ${end} })`,
+    );
+    await update("0.0.5");
+    const watch = await browser.open(`chrome-extension://${id}/manifest.json`);
+    const now = () =>
+      watch.evaluate<string[]>(
+        "chrome.declarativeNetRequest.getEnabledRulesets()",
+      );
+    expect("paused", await now(), []);
+    while ((await now()).length === 0 && Date.now() < end + 90_000) {
+      await pause(2000);
+    }
+    const late = Math.round((Date.now() - end) / 1000);
+    console.log(`  blocking returned ${late} s after the end, without a click`);
+    expect("within a minute after the end", late >= 0 && late <= 60, true);
+    const last = await browser.open(testPage);
+    expect("test page then", await loaded(last), allBlocked(10));
   } finally {
     await browser.close();
     web.close();

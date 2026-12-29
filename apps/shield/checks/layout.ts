@@ -14,8 +14,12 @@ import { app, pause, server, start, textOf, until } from "./drive.ts";
 
 type Scene = {
   url?: string;
-  stored?: Record<string, boolean>;
+  stored?: Record<string, unknown>;
   blocking?: boolean;
+  /** The browser holds no access to the page. */
+  noAccess?: boolean;
+  /** Sites the browser still holds a rule for. */
+  ruled?: string[];
   count?: number;
   hangs?: boolean;
   rejects?: string[];
@@ -28,7 +32,15 @@ function standIn(scene: Scene): void {
     blocking: scene.blocking ?? true,
     reloaded: 0,
     closed: 0,
+    opened: [] as string[],
+    alarm: undefined as number | undefined,
+    dynamic: (scene.ruled ?? []).map((site, at) => ({
+      id: at + 1,
+      condition: { requestDomains: [site] },
+    })),
+    session: [] as object[],
   };
+  type Update = { addRules?: object[] };
   const call = <T>(name: string, answer: () => T): Promise<T> => {
     if (scene.hangs) return new Promise<T>(() => undefined);
     return scene.rejects?.includes(name)
@@ -50,6 +62,16 @@ function standIn(scene: Scene): void {
         state.blocking = options.enableRulesetIds !== undefined;
       }),
     setExtensionActionOptions: () => call("badge", () => undefined),
+    getDynamicRules: () => call("getDynamicRules", () => state.dynamic),
+    updateDynamicRules: ({ addRules }: Update) =>
+      call("updateDynamicRules", () => {
+        state.dynamic = (addRules ?? []) as typeof state.dynamic;
+      }),
+    getSessionRules: () => call("getSessionRules", () => state.session),
+    updateSessionRules: ({ addRules }: Update) =>
+      call("updateSessionRules", () => {
+        state.session = addRules ?? [];
+      }),
     getMatchedRules: () =>
       call("getMatchedRules", () => ({
         rulesMatchedInfo: Array.from({ length: scene.count ?? 0 }, () => ({
@@ -72,6 +94,27 @@ function standIn(scene: Scene): void {
     reload: async () => {
       state.reloaded += 1;
     },
+    create: ({ url }: { url: string }) =>
+      call("create", () => {
+        state.opened.push(url);
+      }),
+  });
+  put(api.action as object, {
+    setBadgeText: () => call("setBadgeText", () => undefined),
+  });
+  put(api.alarms as object, {
+    get: () =>
+      call("getAlarm", () =>
+        state.alarm === undefined ? undefined : { scheduledTime: state.alarm },
+      ),
+    create: (_name: string, { when }: { when: number }) =>
+      call("createAlarm", () => {
+        state.alarm = when;
+      }),
+    clear: () => call("clearAlarm", () => undefined),
+  });
+  put(api.permissions as object, {
+    contains: () => call("contains", () => !scene.noAccess),
   });
   window.close = () => {
     state.closed += 1;
@@ -80,6 +123,10 @@ function standIn(scene: Scene): void {
 }
 
 const longSite = `https://${"a-very-long-name-of-a-news-site".repeat(2)}.${"and-its-section".repeat(3)}.example.com.vn/`;
+
+const later = Date.now() + 20 * 60_000;
+const paused = { stored: { pausedUntil: later }, blocking: false };
+const offSite = { stored: { offSites: ["example.com"] } };
 
 type Variant = {
   name: string;
@@ -113,6 +160,85 @@ const variants: Variant[] = [
     name: "off",
     scene: { stored: { enabled: false }, blocking: false },
     title: "Off everywhere",
+  },
+  { name: "paused", scene: paused, title: "Paused until" },
+  { name: "site-off", scene: offSite, title: "Off on example.com" },
+  {
+    name: "site-off-ads-off",
+    scene: {
+      stored: { offSites: ["example.com"], ads: false },
+      blocking: false,
+    },
+    title: "Off on example.com",
+  },
+  {
+    name: "paused-ads-off",
+    scene: { stored: { pausedUntil: later, ads: false }, blocking: false },
+    title: "Paused until",
+  },
+  {
+    name: "site-off-long",
+    scene: { url: longSite, stored: { offSites: ["example.com.vn"] } },
+    title: "Off on example.com.vn",
+  },
+  {
+    name: "on-long-site",
+    scene: {
+      url: `https://${"averyverylongregistrablename".repeat(2)}.com.vn/`,
+    },
+    title: "Blocking ads only",
+  },
+  {
+    name: "no-access",
+    scene: { noAccess: true },
+    title: "Limited on example.com",
+  },
+  {
+    name: "no-access-long",
+    scene: {
+      noAccess: true,
+      url: `https://${"averyverylongregistrablename".repeat(2)}.com.vn/`,
+    },
+    title: "Limited on averyvery",
+  },
+  {
+    name: "details-not-opened",
+    scene: { noAccess: true, rejects: ["create"] },
+    title: "Limited on example.com",
+    press: ["Open extension details"],
+  },
+  {
+    name: "site-rule-missing",
+    scene: { ...offSite, rejects: ["updateDynamicRules"] },
+    title: "Ads are still being blocked",
+  },
+  {
+    name: "site-rule-left",
+    scene: { ruled: ["example.com"], rejects: ["updateDynamicRules"] },
+    title: "Ads are not being blocked",
+  },
+  {
+    name: "cannot-run-paused",
+    scene: { ...paused, url: "chrome://newtab/" },
+    title: "Cannot run on this page",
+  },
+  {
+    name: "paused-reload-offer",
+    scene: { count: 10 },
+    title: "Paused until",
+    press: ["Pause for"],
+  },
+  {
+    name: "site-off-reload-offer",
+    scene: { count: 10 },
+    title: "Off on example.com",
+    press: ["Block on"],
+  },
+  {
+    name: "pause-not-saved",
+    scene: { count: 10, rejects: ["createAlarm"] },
+    title: "Blocking ads only",
+    press: ["Pause for"],
   },
   {
     name: "cannot-run",
@@ -268,7 +394,7 @@ async function check(name: BrowserName, shots: string | undefined) {
         await until(
           what,
           () => title(page),
-          (t) => t === variant.title,
+          (t) => !!t?.startsWith(variant.title),
         ).catch(async () => expect(what, false, `title: ${await title(page)}`));
         await pause(150);
         const problems = await page.evaluate<string[]>(`(${clipped})()`);
@@ -297,34 +423,82 @@ async function check(name: BrowserName, shots: string | undefined) {
       JSON.stringify(backgrounds),
     );
 
-    // Each control, one after the other in one popup.
+    // Every control by keyboard alone, one after the other in one popup.
     const page = await show(browser, address, { count: 2 }, "light");
+    const key = async (name: "Tab" | "Enter" | " ") => {
+      const code = { Tab: 9, Enter: 13, " ": 32 }[name];
+      for (const type of ["keyDown", "keyUp"]) {
+        await browser.send(
+          "Input.dispatchKeyEvent",
+          {
+            type,
+            key: name,
+            windowsVirtualKeyCode: code,
+            ...(type === "keyDown" &&
+              name !== "Tab" && { text: name === "Enter" ? "\r" : " " }),
+          },
+          page.sessionId,
+        );
+      }
+    };
+    const focused = () =>
+      page.evaluate<string>(
+        `(() => { const c = document.activeElement;
+           if (c === document.body) return "";
+           return c.labels?.length
+             ? [...c.labels].map((l) => l.innerText).join("")
+             : c.innerText; })()`,
+      );
     const step = async (label: string, then: string) => {
-      await press(page, label);
+      let found = false;
+      for (let tries = 0; tries < 12 && !found; tries += 1) {
+        await key("Tab");
+        found = (await focused()).includes(label);
+      }
+      expect(`Tab reaches "${label}"`, found);
+      const isSwitch = await page.evaluate<boolean>(
+        "document.activeElement.getAttribute('role') === 'switch'",
+      );
+      const height = await page.evaluate<number>(
+        `(document.activeElement.closest(".row") ?? document.activeElement)
+           .getBoundingClientRect().height`,
+      );
+      expect(`"${label}" is at least 44 px high`, height >= 44, `${height}`);
+      await key(isSwitch ? " " : "Enter");
       await until(
         label,
         () => title(page),
-        (t) => t === then,
+        (t) => !!t?.startsWith(then),
       );
-      console.log(`  pressed "${label}": ${then}`);
+      await pause(100);
+      // The focus stays on the control, or goes to the title when it is gone.
+      const now = await page.evaluate<string>(
+        "document.activeElement.className + '|' + document.activeElement.tagName",
+      );
+      expect(`focus after "${label}"`, !now.endsWith("|BODY"), now);
+      console.log(
+        `  ${isSwitch ? "Space" : "Enter"} on "${label}": ${await title(page)}`,
+      );
     };
     await until(
       "on",
       () => title(page),
       (t) => t === "Blocking ads only",
     );
+    await step("Block on", "Off on example.com");
+    await step("Turn on for this site", "Blocking ads only");
     await step("Block ads", "Nothing is being blocked");
     await step("Block ads", "Blocking ads only");
+    await step("Pause for", "Paused until");
+    await step("Resume now", "Blocking ads only");
     await step("Shield on everywhere", "Off everywhere");
     await step("Turn on everywhere", "Blocking ads only");
-    expect(
-      "focus moves to the title when its button is gone",
-      await until(
-        "focus",
-        () => page.evaluate<string>("document.activeElement.className"),
-        (c) => c === "status-title",
-      ).then(Boolean),
-    );
+    await step("Block on", "Off on example.com");
+    await step("Pause for", "Paused until");
+    await step("Resume now", "Off on example.com");
+    await step("Shield on everywhere", "Off everywhere");
+    await step("Turn on everywhere", "Off on example.com");
+    await step("Turn on for this site", "Blocking ads only");
     await press(page, "Reload page");
     await pause(200);
     const after = await page.evaluate<{ reloaded: number; closed: number }>(
@@ -332,6 +506,62 @@ async function check(name: BrowserName, shots: string | undefined) {
     );
     expect("Reload page", after.reloaded === 1 && after.closed === 1);
     console.log(`  pressed "Reload page": the tab was reloaded once`);
+
+    const limited = await show(browser, address, { noAccess: true }, "light");
+    await until("no access", () => title(limited), Boolean);
+    await press(limited, "Open extension details");
+    await pause(200);
+    const opened = await limited.evaluate<string[]>(
+      "globalThis.standIn.opened",
+    );
+    expect(
+      "Open extension details",
+      opened[0] === `chrome://extensions/?id=${id}`,
+    );
+
+    // Ending a pause or the master switch on a site that is off changes nothing
+    // on its pages, so no reload is offered.
+    for (const [label, stored] of [
+      ["Resume now", { offSites: ["example.com"], pausedUntil: later }],
+      ["Turn on everywhere", { offSites: ["example.com"], enabled: false }],
+    ] as const) {
+      const still = await show(
+        browser,
+        address,
+        { stored, blocking: false },
+        "light",
+      );
+      await until(label, () => title(still), Boolean);
+      await press(still, label);
+      await until(
+        label,
+        () => title(still),
+        (t) => t === "Off on example.com",
+      );
+      expect(
+        `no reload after "${label}" on a site that is off`,
+        !(await textOf(still)).includes("Reload page"),
+      );
+    }
+
+    // A pause that ends while the popup is open.
+    const ending = await show(
+      browser,
+      address,
+      { stored: { pausedUntil: Date.now() + 5000 }, blocking: false },
+      "light",
+    );
+    await until(
+      "paused",
+      () => title(ending),
+      (t) => !!t?.startsWith("Paused until"),
+    );
+    await until(
+      "the pause to end",
+      () => title(ending),
+      (t) => t === "Blocking ads only",
+    );
+    console.log("  a pause that ends with the popup open: Blocking ads only");
 
     // The check has to see a fault it is meant to see.
     for (const [fault, style] of [
