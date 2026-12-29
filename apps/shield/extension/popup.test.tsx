@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
@@ -9,7 +9,9 @@ import {
 import messages from "../public/_locales/en/messages.json" with {
   type: "json",
 };
-import type { Status } from "./status.ts";
+import { fakeApi } from "./fake-api.ts";
+import { change, type Patch, turnSite } from "./settings.ts";
+import { readStatus, type Status } from "./status.ts";
 
 const t: Text = (key, substitution) =>
   messages[key].message.replace(/\$[A-Z]+\$/, substitution ?? "");
@@ -215,4 +217,41 @@ it("says that only websites are covered on a page it cannot run on", () => {
   expect(popup({ kind: "cannotRun", settings }).text).toContain(
     "Shield works only on websites. The browser also keeps extensions out of its own pages and extension stores.",
   );
+});
+
+/** The press handler of the button with a label, found without a document. */
+function buttonOf(node: ReactNode, label: string): (() => void) | undefined {
+  if (Array.isArray(node)) {
+    return node.map((child) => buttonOf(child, label)).find(Boolean);
+  }
+  if (!isValidElement<Record<string, unknown>>(node)) return undefined;
+  if (node.props.label === label && node.props.onClick) {
+    return node.props.onClick as () => void;
+  }
+  return buttonOf(Object.values(node.props) as ReactNode[], label);
+}
+
+it("turns blocking on with one press where two sites cover the host", async () => {
+  const host = "bucket.s3.amazonaws.com";
+  const { api } = fakeApi({ url: `https://${host}/file` });
+  await change(api, turnSite(host, false), host);
+  await change(api, turnSite("amazonaws.com", false), host);
+
+  let pressed: Patch | undefined;
+  const view = Popup({
+    t,
+    status: await readStatus(api, new Set()),
+    slow: true,
+    saveFailed: false,
+    reload: false,
+    onChange: (patch) => {
+      pressed = patch;
+    },
+    onReload: () => undefined,
+  });
+  buttonOf(view, t("turnSiteOn"))?.();
+  if (!pressed) throw new Error("No button turned the site on.");
+  await change(api, pressed, host);
+
+  expect((await readStatus(api, new Set())).kind).toBe("on");
 });
