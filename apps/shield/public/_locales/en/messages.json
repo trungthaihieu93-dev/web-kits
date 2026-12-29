@@ -1,14 +1,53 @@
 {
-  "extName": {
-    "message": "Shield"
-  },
+  "extName": { "message": "Shield" },
   "extDescription": {
-    "message": "An early version that does not block anything yet."
+    "message": "Blocks listed ads. It cannot block pop-ups yet."
   },
-  "statusTitle": {
-    "message": "Nothing is being blocked"
+  "checking": { "message": "Checking this page…" },
+  "onTitle": { "message": "Blocking ads only" },
+  "onMany": {
+    "message": "Blocked on this page: $COUNT$ ads.",
+    "placeholders": { "count": { "content": "$1" } }
   },
-  "statusDetail": {
-    "message": "This early version of Shield cannot block ads or pop-ups yet."
-  }
+  "onOne": { "message": "Blocked on this page: 1 ad." },
+  "onZero": {
+    "message": "Nothing blocked on this page so far. Many pages have no ads, so this is normal."
+  },
+  "onNoCount": {
+    "message": "Blocking works, but the ads on this page could not be counted."
+  },
+  "noPopups": { "message": "This version cannot block pop-ups yet." },
+  "adsOffTitle": { "message": "Nothing is being blocked" },
+  "adsOffDetail": { "message": "Ad blocking is off." },
+  "offTitle": { "message": "Off everywhere" },
+  "offDetail": {
+    "message": "Shield blocks nothing until you turn it on again."
+  },
+  "turnOn": { "message": "Turn on everywhere" },
+  "cannotRunTitle": { "message": "Cannot run on this page" },
+  "cannotRunDetail": {
+    "message": "The browser keeps extensions out of its own pages and extension stores."
+  },
+  "notBlockingTitle": { "message": "Ads are not being blocked" },
+  "notBlockingDetail": {
+    "message": "The filter lists did not load. Close and reopen the browser; if this stays, install Shield again."
+  },
+  "stillBlockingTitle": { "message": "Ads are still being blocked" },
+  "stillBlockingDetail": {
+    "message": "The browser did not apply your choice. Close and reopen the browser; if this stays, install Shield again."
+  },
+  "unknownTitle": { "message": "Shield could not check its state" },
+  "unknownDetail": {
+    "message": "The browser did not answer. Close and reopen the browser; if this stays, install Shield again."
+  },
+  "saveFailed": { "message": "The change was not saved" },
+  "saveFailedDetail": { "message": "Your earlier choice is kept. Try again." },
+  "reloadTitle": { "message": "Reload to apply the change" },
+  "reloadDetail": {
+    "message": "Text you have not sent yet on the page may be lost."
+  },
+  "reloadButton": { "message": "Reload page" },
+  "adsSwitch": { "message": "Block ads" },
+  "allSites": { "message": "All sites" },
+  "masterSwitch": { "message": "Shield on everywhere" }
 }

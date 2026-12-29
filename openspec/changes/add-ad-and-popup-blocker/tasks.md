@@ -3,7 +3,7 @@
 One slice for each pull request. The criteria are the scenarios named "Criterion" in the spec deltas.
 
 - [x] 1. Lists to rules: pinned lists, conversion, joining, budget check, skipped-rule report, license notices (criteria 1)
-- [ ] 2. Block ads: rules in the extension, master and ads switches, count (criteria 2, 11)
+- [x] 2. Block ads: rules in the extension, master and ads switches, count (criteria 2, 11)
 - [ ] 3. Site switch, pause and all popup states (criteria 6, 7, 8)
 - [ ] 4. Hide ad boxes (criteria 3, 12)
 - [ ] 5. Pop-up guard with its test pages, pop-ups switch, blocked list, "Open anyway" (criteria 4, 5)
