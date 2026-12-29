@@ -48,6 +48,16 @@ export async function server() {
     const address = `http://${incoming.headers.host}${incoming.url}`;
     arrived.push(address);
     const { pathname } = new URL(address);
+    // A service worker that asks for one listed address when told to.
+    if (pathname === "/sw.js") {
+      answer.writeHead(200, { "Content-Type": "text/javascript" });
+      answer.end(
+        "onmessage = async (event) => event.source.postMessage(await fetch(" +
+          "'http://adnxs.com/sample.png', { mode: 'no-cors', cache: 'no-store' })" +
+          ".then(() => 'loaded', () => 'blocked'));",
+      );
+      return;
+    }
     const image = pathname.endsWith(".png");
     answer.writeHead(200, {
       "Cache-Control": "no-store",
@@ -172,6 +182,15 @@ export const loaded = (tab: Page) =>
       ),
     Boolean,
   );
+
+/** What the service worker of the page's own site gets for a listed address. */
+export const fromServiceWorker = (tab: Page) =>
+  tab.evaluate<string>(`navigator.serviceWorker.register("/sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .then((ready) => new Promise((done) => {
+      navigator.serviceWorker.onmessage = (event) => done(event.data);
+      ready.active.postMessage(1);
+    }))`);
 
 export async function worker(browser: Browser, id: string): Promise<Page> {
   const found = await until(
