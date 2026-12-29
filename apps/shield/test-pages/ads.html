@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Ad requests and ordinary ones</title>
+<style>
+  body { font: 16px/1.4 system-ui; margin: 24px; }
+  table { border-collapse: collapse; }
+  td { padding: 2px 16px 2px 0; }
+  .blocked { font-weight: 700; }
+</style>
+<h1>Ten listed ad requests and ten ordinary ones</h1>
+<p id="total">Waiting…</p>
+<table></table>
+<script>
+  // `?ads=3` asks for the first three ad requests only. `extra` adds one
+  // request of its own, to try a request that a list excepts.
+  const asked = new URLSearchParams(location.search);
+  const listed = [
+    "adnxs.com",
+    "pubmatic.com",
+    "rubiconproject.com",
+    "amazon-adsystem.com",
+    "openx.net",
+    "popads.net",
+    "exoclick.com",
+    "casalemedia.com",
+    "smartadserver.com",
+    "admicro.vn",
+  ].slice(0, Number(asked.get("ads") ?? 10));
+  const requests = [
+    ...listed.map((host) => ["ad", `http://${host}/sample.png`]),
+    ...Array.from({ length: 10 }, (_, at) => [
+      "ordinary",
+      `http://pictures.test/photo-${at + 1}.png`,
+    ]),
+    ...asked.getAll("extra").map((address) => ["excepted", address]),
+  ];
+  const seen = {};
+  const done = requests.map(
+    ([kind, address]) =>
+      new Promise((finish) => {
+        const image = new Image();
+        const row = document.querySelector("table").insertRow();
+        row.insertCell().textContent = kind;
+        row.insertCell().textContent = address;
+        const outcome = row.insertCell();
+        const end = (word) => () => {
+          outcome.textContent = word;
+          outcome.className = word;
+          seen[`${kind} ${word}`] = (seen[`${kind} ${word}`] ?? 0) + 1;
+          finish();
+        };
+        image.onload = end("loaded");
+        image.onerror = end("blocked");
+        image.src = `${address}?at=${Date.now()}`;
+      }),
+  );
+  Promise.all(done).then(() => {
+    document.getElementById("total").textContent = Object.entries(seen)
+      .map(([what, count]) => `${count} ${what}`)
+      .sort()
+      .join(", ");
+    document.body.dataset.done = "yes";
+  });
+</script>

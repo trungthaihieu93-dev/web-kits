@@ -44,23 +44,37 @@ type Message = {
 };
 
 export type Page = {
+  targetId: string;
+  sessionId: string;
   /** Runs an expression in the page and returns its value. */
   evaluate: <T>(expression: string) => Promise<T>;
+};
+
+export type BrowserOptions = {
+  headless?: boolean;
+  /** A profile folder of the caller's, which `close` leaves in place. */
+  profile?: string;
 };
 
 export class Browser {
   #process: ChildProcess;
   #profile: string;
+  #ownsProfile: boolean;
   #next = 0;
   #waiting = new Map<number, (message: Message) => void>();
   #buffer = "";
 
-  constructor(executable: string, args: string[]) {
-    this.#profile = mkdtempSync(join(tmpdir(), "rules-load-check-"));
+  constructor(
+    executable: string,
+    args: string[],
+    { headless = true, profile }: BrowserOptions = {},
+  ) {
+    this.#ownsProfile = profile === undefined;
+    this.#profile = profile ?? mkdtempSync(join(tmpdir(), "rules-load-check-"));
     this.#process = spawn(
       executable,
       [
-        "--headless=new",
+        ...(headless ? ["--headless=new"] : []),
         `--user-data-dir=${this.#profile}`,
         "--remote-debugging-pipe",
         "--enable-unsafe-extension-debugging",
@@ -105,7 +119,11 @@ export class Browser {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#waiting.delete(id);
-        reject(new Error(`${method}: no answer within 60 seconds`));
+        reject(
+          new Error(
+            `${method}: no answer within 60 seconds: ${JSON.stringify(params).slice(0, 300)}`,
+          ),
+        );
       }, 60_000);
       this.#waiting.set(id, (message) => {
         clearTimeout(timer);
@@ -119,11 +137,8 @@ export class Browser {
     });
   }
 
-  async open(url: string): Promise<Page> {
-    const { targetId } = await this.send<{ targetId: string }>(
-      "Target.createTarget",
-      { url },
-    );
+  /** Talks to a page or a worker that is already there. */
+  async attach(targetId: string): Promise<Page> {
     const { sessionId } = await this.send<{ sessionId: string }>(
       "Target.attachToTarget",
       { targetId, flatten: true },
@@ -142,12 +157,23 @@ export class Browser {
       }
       return result.value;
     };
+    return { targetId, sessionId, evaluate };
+  }
+
+  async open(url: string): Promise<Page> {
+    const { targetId } = await this.send<{ targetId: string }>(
+      "Target.createTarget",
+      { url },
+    );
+    const page = await this.attach(targetId);
     // A new tab shows an empty page until its address has loaded.
     for (let tries = 0; tries < 200; tries += 1) {
-      const loaded = await evaluate<boolean>(
-        "location.href !== 'about:blank' && document.readyState === 'complete'",
-      ).catch(() => false);
-      if (loaded) return { evaluate };
+      const loaded = await page
+        .evaluate<boolean>(
+          "location.href !== 'about:blank' && document.readyState === 'complete'",
+        )
+        .catch(() => false);
+      if (loaded) return page;
       await new Promise((done) => setTimeout(done, 50));
     }
     throw new Error(`${url} did not load.`);
@@ -168,6 +194,7 @@ export class Browser {
     }, 10_000);
     await exited;
     clearTimeout(timer);
+    if (!this.#ownsProfile) return;
     rmSync(this.#profile, {
       recursive: true,
       force: true,
