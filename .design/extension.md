@@ -85,7 +85,7 @@ The layout follows the Astryx template Settings Panels: a list of sections besid
 ## Keyboard, focus and touch
 
 - **Tab order is reading order.** In P7: Settings, each "Open anyway", site, ads, pop-ups, master switch, pause. Space changes a switch, Enter presses a button.
-- **Focus never gets lost.** A switch that stays keeps the focus, and the change is announced. When a control disappears because the state changed, focus moves to the status title, which is then read out. In "Sites turned off" it moves to the section title.
+- **Focus never gets lost.** A switch that stays keeps the focus, and the change is announced. When a control disappears because the state changed, focus moves to the status title, which is then read out. The title shows no focus box, because there is nothing to press. Every control shows where the focus is. In "Sites turned off" it moves to the section title.
 - **On opening,** focus stays where the browser puts it. No control is focused by the page.
 - **Buttons are at least 44 px high.** Each switch stands in a row of at least 44 px, and Astryx enlarges its touch area on touch screens.
 - **Width:** the popup is 360 px wide on a computer and fills the width it is given on a phone, down to 320 px.
