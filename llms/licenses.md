@@ -14,6 +14,10 @@ from them stay inside the extension, so they are distributed under GPL-3.0. The
 build writes a notice that names each list, its version, source, license and
 authors next to the ruleset, with the license text.
 
+Each build of the extension holds `LICENSE`, the GPL-3.0 text, and
+`THIRD_PARTY_NOTICES.txt`: the filter lists and every package in the build with
+its license.
+
 ## The boundary check
 
 `bun run check:licenses` guards the line between the two, and CI runs it. It

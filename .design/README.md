@@ -10,6 +10,6 @@ What each folder holds is in [`docs/layout.md`](../docs/layout.md).
 
 ## Pages
 
-| Page                         | Holds                                                                   |
-| ---------------------------- | ----------------------------------------------------------------------- |
-| [extension.md](extension.md) | Approved design of the popup and settings page of Shield. Not built yet |
+| Page                         | Holds                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| [extension.md](extension.md) | Approved design of the popup and settings page of Shield. Partly built |

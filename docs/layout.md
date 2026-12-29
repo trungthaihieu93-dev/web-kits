@@ -6,7 +6,7 @@ description: What each folder of the repository holds
 
 | Folder            | Content                                                                     | License |
 | ----------------- | --------------------------------------------------------------------------- | ------- |
-| `apps/shield/`    | The extension (Manifest V3, React popup), built with [WXT](https://wxt.dev); the pinned filter lists in `lists/` and their conversion in `rules/` | GPL-3.0 |
+| `apps/shield/`    | The extension (Manifest V3, React popup), built with [WXT](https://wxt.dev); the pinned filter lists in `lists/`, their conversion in `rules/`, the popup's logic in `extension/`, what a build must hold in `packaging/` and the browser checks in `checks/` | GPL-3.0 |
 | `apps/docs/`      | The docs site, built with [Starlight](https://starlight.astro.build)        | MIT     |
 | `packages/ui/`    | Shared interface components on [Astryx](https://astryx.atmeta.com)          | MIT     |
 | `docs/`           | The pages of the docs                                                       | MIT     |
