@@ -85,6 +85,12 @@ const licenseFile = /^(licen[cs]e|copying|notice)([.-].*)?$/i;
 // Texts for the versions that ship no license file, by package and version.
 const kept = join(import.meta.dirname, "licenses");
 
+// Data of another license inside a package, whose own license file says
+// nothing of it.
+const carried: Record<string, string> = {
+  tldts: "public-suffix-list.txt",
+};
+
 export function packageNotices(folders: Iterable<string>): {
   text: string;
   problems: string[];
@@ -108,7 +114,10 @@ export function packageNotices(folders: Iterable<string>): {
       [
         `== ${name} ${version} (${license}) ==`,
         "",
-        ...files.map((file) =>
+        ...[
+          ...files,
+          ...(name && carried[name] ? [join(kept, carried[name])] : []),
+        ].map((file) =>
           readFileSync(file, "utf8").replace(/\r\n/g, "\n").trimEnd(),
         ),
         "",

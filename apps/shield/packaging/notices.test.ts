@@ -39,6 +39,14 @@ it("copies every license and notice file of a package", () => {
   expect(text).toBe("== two 1.0.0 (MIT) ==\n\nthe license\nmore\n");
 });
 
+it("adds the license of the list that tldts carries", () => {
+  const at = installed("tldts", { LICENSE: "its own" });
+  const { text } = packageNotices([at]);
+  expect(text).toContain("its own");
+  expect(text).toContain("publicsuffix.org/list/public_suffix_list.dat");
+  expect(text).toContain("Mozilla Public License Version 2.0");
+});
+
 it("fails for a package without a license file, after one with", () => {
   const good = installed("good", { LICENSE: "text" });
   const bare = installed("bare", { "index.js": "" });
