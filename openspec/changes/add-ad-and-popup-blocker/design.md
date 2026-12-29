@@ -23,8 +23,8 @@ Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
 - **Joining** covers block, allow and other rules whose URL filter is exactly
   `||host^` and whose action, priority and other conditions are equal. An IP
   address is not joined, because `requestDomains` matches names.
-- **Measured:** 86,981 list rules give 4,217 static rules, 7 of them with a
-  regular expression. Chrome and Edge 159 hold all 4,217 without a warning.
+- **Measured:** 86,981 list rules give 4,208 static rules, 7 of them with a
+  regular expression.
 - **Regular expressions** are checked with `@adguard/re2-wasm`, without which
   the converter rejects every one of them. With it, 14 remain that are too large
   for the browser.
@@ -51,6 +51,10 @@ Decided while building slice 2, and tried on Chrome and Edge 159:
   rule that does not block.
 - **Notices are written from the modules in the build,** so a new dependency
   cannot be left out.
+- **Rules that add a header are left out:** 8 `$csp` rules, 2 of EasyList and
+  6 of ABPVN. The browser counts their matches on the icon, the site's own
+  images and scripts among them, so the icon would not equal the popup. The
+  sites they name lose that limit on their scripts. The build report names each.
 - **Waiting for slice 3:** the registrable domain as the site name (the host
   name is shown), and the state for limited site access.
 
