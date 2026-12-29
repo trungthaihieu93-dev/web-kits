@@ -54,7 +54,14 @@ Decided while building slice 2, and tried on Chrome and Edge 159:
 - **Rules that add a header are left out:** 8 `$csp` rules, 2 of EasyList and
   6 of ABPVN. The browser counts their matches on the icon, the site's own
   images and scripts among them, so the icon would not equal the popup. The
-  sites they name lose that limit on their scripts. The build report names each.
+  sites they name lose those limits on what they may load or run. The build
+  report names each.
+- **Known limit: the popup can ask for the count 20 times in ten minutes.** The
+  browser's quota on `getMatchedRules` covers it. From the next opening the
+  popup says the ads could not be counted, while the icon keeps its number,
+  which differs from the approved design. No cheap fix is known.
+- **A reload is offered only when blocking was turned on or off,** and an offer
+  stays while the popup is open and no change fails.
 - **Waiting for slice 3:** the registrable domain as the site name (the host
   name is shown), and the state for limited site access.
 
