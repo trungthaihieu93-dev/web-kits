@@ -72,6 +72,12 @@ the icon itself and ask you to reload the page. After that reload Shield can
 block on that tab for as long as you stay on the site, and the popup still says
 that the browser limits it.
 
+## What you may see on a site
+
+- Some sites ask you to turn the blocker off.
+- Some move their ads to addresses the lists do not know, so those ads show.
+- Some videos need a click to start.
+
 ## What it does not block or do yet
 
 - Pop-ups, pop-unders and tabs that open by themselves.
