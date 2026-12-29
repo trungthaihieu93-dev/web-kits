@@ -2,10 +2,11 @@
 
 Toolkits, utilities and browser extensions for daily web browsing.
 
-The first app is Shield, a browser extension that will block ads and pop-ups. It is an early shell: it builds for Chrome and Edge and opens its popup, but **it blocks nothing yet**.
+The first app is Shield, a browser extension for Chrome and Edge. It blocks listed ads; **it cannot block pop-ups yet**.
 
 ## Docs
 
+- [Try Shield](docs/try-shield.md): build it, load it in Chrome or Edge, and what it does not block yet
 - [Getting started](docs/getting-started.md): requirements, every command, how to load the extension and how to serve the docs site
 - [Layout](docs/layout.md)
 - [Checks](docs/checks.md)
