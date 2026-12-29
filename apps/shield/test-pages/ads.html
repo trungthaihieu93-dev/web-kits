@@ -32,7 +32,7 @@
       "ordinary",
       `http://pictures.test/photo-${at + 1}.png`,
     ]),
-    ...asked.getAll("extra").map((address) => ["excepted", address]),
+    ...asked.getAll("extra").map((address) => ["extra", address]),
   ];
   const seen = {};
   const done = requests.map(
