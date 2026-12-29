@@ -24,7 +24,7 @@ Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
   `||host^` and whose action, priority and other conditions are equal. An IP
   address is not joined, because `requestDomains` matches names.
 - **Measured:** 86,981 list rules give 4,208 static rules, 7 of them with a
-  regular expression.
+  regular expression. Chrome and Edge 159 hold all 4,208 without a warning.
 - **Regular expressions** are checked with `@adguard/re2-wasm`, without which
   the converter rejects every one of them. With it, 14 remain that are too large
   for the browser.
