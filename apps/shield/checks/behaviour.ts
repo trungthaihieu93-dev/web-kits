@@ -277,6 +277,21 @@ async function check(name: BrowserName): Promise<void> {
       failed: false,
     };
     expect("ads off", await facts(popup), adsOff);
+    // The page is still owed its reload after a change that switches nothing.
+    await clickSwitch(popup, "Shield on everywhere");
+    await until(
+      "off with the offer",
+      () => textOf(popup),
+      (t) => t.includes("Off everywhere"),
+    );
+    expect("the offer stays", (await facts(popup)).reload, true);
+    await clickButton(popup, "Turn on everywhere");
+    await until(
+      "on with the offer",
+      () => textOf(popup),
+      (t) => !t.includes("Off everywhere"),
+    );
+    expect("and stays", await facts(popup), adsOff);
     await second.evaluate("document.body.dataset.done = ''");
     await clickButton(popup, "Reload page");
     await pause(500);
@@ -296,7 +311,7 @@ async function check(name: BrowserName): Promise<void> {
     expect("master off", await facts(popup), {
       title: "Off everywhere",
       switches: [],
-      reload: true,
+      reload: false,
       failed: false,
     });
     await clickButton(popup, "Turn on everywhere");
@@ -305,7 +320,8 @@ async function check(name: BrowserName): Promise<void> {
       () => textOf(popup),
       (t) => !t.includes("Off everywhere"),
     );
-    expect("on again keeps the ads choice", await facts(popup), adsOff);
+    const stillOff = { ...adsOff, reload: false };
+    expect("on again keeps the ads choice", await facts(popup), stillOff);
 
     await popup.evaluate(
       `window.real = chrome.declarativeNetRequest.updateEnabledRulesets;
@@ -319,8 +335,7 @@ async function check(name: BrowserName): Promise<void> {
       (t) => t.includes("not saved"),
     );
     expect("a rejected change", await facts(popup), {
-      ...adsOff,
-      reload: false,
+      ...stillOff,
       failed: true,
     });
     await popup.evaluate(
@@ -396,7 +411,7 @@ async function check(name: BrowserName): Promise<void> {
       const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
       writeFileSync(manifestFile, JSON.stringify({ ...manifest, version }));
       id = await load(browser, extension);
-      await pause(1500);
+      await pause(5000);
       background = await worker(browser, id);
       return background.evaluate<string>(
         "chrome.runtime.getManifest().version",

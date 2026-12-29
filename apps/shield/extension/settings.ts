@@ -12,6 +12,9 @@ export type Settings = {
   ads: boolean;
 };
 
+/** What became of a change the user asked for. */
+export type Change = "failed" | "same" | "switched";
+
 export type Api = {
   declarativeNetRequest: Pick<
     (typeof browser)["declarativeNetRequest"],
@@ -67,21 +70,22 @@ export function reconcile(api: Api): Promise<void> {
 }
 
 /**
- * Puts a change in force and stores it. When either fails, the earlier choice
- * stays and the answer is false.
+ * Puts a change in force and stores it, and says whether that turned blocking
+ * on or off. When either step fails, the earlier choice stays.
  */
-export function change(api: Api, patch: Partial<Settings>): Promise<boolean> {
+export function change(api: Api, patch: Partial<Settings>): Promise<Change> {
   return oneAtATime(async () => {
     let before: Settings | undefined;
     try {
       before = await readSettings(api);
-      await apply(api, { ...before, ...patch });
+      const after = { ...before, ...patch };
+      await apply(api, after);
       await api.storage.local.set(patch);
-      return true;
+      return shouldBlock(before) === shouldBlock(after) ? "same" : "switched";
     } catch (error) {
       console.error(error);
       if (before) await apply(api, before).catch(console.error);
-      return false;
+      return "failed";
     }
   });
 }
