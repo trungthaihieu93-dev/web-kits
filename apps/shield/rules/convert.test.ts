@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { convertLists, elementHiding } from "./convert.ts";
+import { report } from "./build.ts";
+import { convertLists, elementHiding, notCountable } from "./convert.ts";
 
 const list = (...lines: string[]) => [{ id: "a", text: lines.join("\n") }];
 const skippedTypes = async (...lines: string[]) =>
@@ -31,6 +32,32 @@ describe("the conversion", () => {
       { list: "a", line: 8, text: "example.com##.ad", type: elementHiding },
       { list: "a", line: 9, text: "##.banner", type: elementHiding },
     ]);
+  });
+
+  it("leaves out a rule the icon would count and the popup would not", async () => {
+    const result = await convertLists(
+      list(
+        "||a.example.com^",
+        "||b.example.com^$csp=script-src 'self'",
+        "@@||c.example.com^",
+      ),
+    );
+    expect(result.rules.map((rule) => rule.action.type).sort()).toEqual([
+      "allow",
+      "block",
+    ]);
+    expect(result.skipped).toEqual([
+      {
+        list: "a",
+        line: 2,
+        text: "||b.example.com^$csp=script-src 'self'",
+        type: notCountable,
+      },
+    ]);
+    expect(result.counts).toMatchObject({ input: 3, skipped: 1 });
+    expect(report([], result)).toContain(
+      `Skipped as ${notCountable}\n  a:2  ||b.example.com^$csp=script-src 'self'\n`,
+    );
   });
 
   it("names the list lines of each rule, across lists", async () => {

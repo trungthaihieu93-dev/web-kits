@@ -33,6 +33,11 @@ export type Conversion = {
 };
 
 export const elementHiding = "element hiding";
+export const notCountable = "action the icon would count as a blocked ad";
+
+// The browser counts on the icon every match but an exception, and the popup
+// counts blocks. A rule of any other action would make the two differ.
+const countable = new Set(["block", "allow", "allowAllRequests"]);
 
 const hidingRule = /#[@?$%]*#/;
 const comment = /^(?:!|\[|# |#$)/;
@@ -224,6 +229,7 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
 
   const converted: SourcedRule[] = [];
   const used = new Set<string>();
+  const leftOut = new Set<string>();
   for (const rule of await ruleset.getDeclarativeRules()) {
     const sources = (await ruleset.getSourceRuleIndexes(rule.id)).map(
       ({ filterId, sourceRuleIndex }) => key(filterId, sourceRuleIndex),
@@ -232,6 +238,10 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
       throw new Error(
         `A converted rule has no source: ${JSON.stringify(rule)}`,
       );
+    }
+    if (!countable.has(rule.action.type)) {
+      for (const source of sources) leftOut.add(source);
+      continue;
     }
     for (const source of sources) used.add(source);
     converted.push({ rule, sources });
@@ -268,7 +278,9 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
     }
     const type = cancelled
       ? "cancelled by $badfilter"
-      : (refused.get(at) ?? silentType(given.trim(), badFilters));
+      : leftOut.has(at)
+        ? notCountable
+        : (refused.get(at) ?? silentType(given.trim(), badFilters));
     if (!type) {
       throw new Error(`${rule.list}:${rule.line} is unaccounted: ${rule.text}`);
     }

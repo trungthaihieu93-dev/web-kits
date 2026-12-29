@@ -160,6 +160,16 @@ async function icon(
     await reads("icon, second tab", `${testPage}?ads=3`, "3");
     await reloadTab(tab, `${testPage}?extra=${extra}`);
     await reads("icon after a reload", `${testPage}?extra`, "10");
+    // A list rule for this site adds a header instead of blocking. Its matches
+    // would raise the icon above the popup, so the ruleset leaves it out.
+    const own = [1, 2, 3].map((n) => `extra=http://baomoi.com/${n}.png`);
+    const listed = `http://baomoi.com/ads.html?ads=3&${own.join("&")}`;
+    const site = await browser.open(listed);
+    await loaded(site);
+    await reads("icon on a site with a header rule, 3 ads", listed, "3");
+    const itsPopup = await openPopup(browser, id, site);
+    expect("popup there", (await facts(itsPopup)).count, "3");
+    await closePopup(browser, itsPopup);
     await tab.evaluate("location.assign('http://news.test/plain')");
     await reads("icon on a page without ads", "http://news.test/plain", "");
     const popup = await openPopup(browser, id, second);

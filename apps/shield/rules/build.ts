@@ -23,7 +23,12 @@ import {
   maxStaticRules,
   regexRuleCount,
 } from "./budget.ts";
-import { type Conversion, convertLists, type List } from "./convert.ts";
+import {
+  type Conversion,
+  convertLists,
+  type List,
+  notCountable,
+} from "./convert.ts";
 
 export type PinnedList = {
   id: string;
@@ -92,6 +97,12 @@ export function report(pinned: PinnedList[], conversion: Conversion): string {
     "",
     "Skipped, by type",
     ...skippedByType(conversion).map(([type, count]) => line(count, type)),
+    "",
+    // Each of these costs some protection, so they are named here too.
+    `Skipped as ${notCountable}`,
+    ...conversion.skipped
+      .filter((rule) => rule.type === notCountable)
+      .map((rule) => `  ${rule.list}:${rule.line}  ${rule.text}`),
     "",
     "Ruleset",
     line(rules.length, `static rules, at most ${number(maxStaticRules)}`),

@@ -53,6 +53,8 @@ are kept.
 - Ads that a site serves as part of its own pages, such as ads in YouTube
   videos.
 - Trackers that show no ads.
+- 8 list rules that limit which scripts a few sites may run, because their
+  matches would be counted as blocked ads. The build report names them.
 - The list rules the build skips: 15 redirects and 14 regular expressions that
   are too large for the browser.
 - There is no switch for one site, no pause, no settings page and no
