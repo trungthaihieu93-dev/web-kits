@@ -60,8 +60,6 @@ Decided while building slice 2, and tried on Chrome and Edge 159:
   browser's quota on `getMatchedRules` covers it. From the next opening the
   popup says the ads could not be counted, while the icon keeps its number,
   which differs from the approved design. No cheap fix is known.
-- **A reload is offered only when blocking was turned on or off,** and an offer
-  stays while the popup is open and no change fails.
 
 ## Site switch, pause and states
 
@@ -103,6 +101,41 @@ Decided while building slice 3, and tried on Chrome and Edge 159:
   until the settings page of slice 6.
 - **Waiting for slice 5:** the problem states of the pop-up guard. **For slice
   6:** the link to the settings page and the first-run sentences.
+
+## The reload offer
+
+Decided after the user test of slice 2, and tried on Chrome and Edge 159:
+
+- **A page is judged by when it was loaded,** which `scripting` reads from the
+  tab: `performance.timing.navigationStart`, on the clock of `Date.now()`, which
+  `performance.timeOrigin` can drift from. A tab that does not answer within
+  half a second counts as unknown.
+- **What was in force is recorded at each switch,** by the code that switches
+  the rules, so a late alarm counts from when blocking really returned.
+- **The record stays in memory,** because it names sites that were turned off.
+  The disk holds the time of installation and of the last switch.
+- **Where the load time is unknown,** the popup goes by the changes made while
+  it is open, and never calls zero blocked normal.
+- **A choice switched back owes no reload,** but the page may have asked for ads
+  in between, so zero is not called normal there either.
+- **Access given back is not a switch.** On a page loaded without it, Chrome
+  and Edge answer the click themselves and ask for a reload, with no popup.
+- **A record that starts anew does not vouch for older pages.** A restart, an
+  update and turning the extension off and on in the browser's list clear the
+  memory. The record notes when it started, and a page loaded before that is
+  never taken as blocked as chosen. It is compared with what the record started
+  with, so a change made from then on is offered a reload, and loses it when
+  switched back, as on any page. A pause that was running then and runs out is
+  part of that start: what the page got before the pause is not known.
+- **Known limits:** such an older page is otherwise unknown: no offer, and zero
+  is not called normal. So is a page loaded in the moment, up to about a second,
+  between the extension being turned on and its record starting. What was in
+  force before the record started is not known, so a change on such a page may
+  offer a reload it does not need. This is accepted, outside criterion 16. Rules
+  that failed to switch are not recorded; the
+  popup shows that problem while it lasts. The browser runs the hook that notes
+  the installation up to a second or so after it, and a page loaded in between
+  is offered a reload it does not need.
 
 ## Risks
 

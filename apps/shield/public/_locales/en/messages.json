@@ -25,6 +25,9 @@
   "onZero": {
     "message": "Nothing blocked on this page so far. Many pages have no ads, so this is normal."
   },
+  "onZeroSoFar": {
+    "message": "Nothing blocked on this page so far."
+  },
   "onNoCount": {
     "message": "Blocking works, but the ads on this page could not be counted."
   },
@@ -78,6 +81,9 @@
   },
   "reloadTitle": {
     "message": "Reload to apply the change"
+  },
+  "reloadToBlock": {
+    "message": "Reload to block ads on this page"
   },
   "reloadDetail": {
     "message": "Text you have not sent yet on the page may be lost."

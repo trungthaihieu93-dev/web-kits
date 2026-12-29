@@ -10,6 +10,7 @@ import messages from "../public/_locales/en/messages.json" with {
   type: "json",
 };
 import { fakeApi } from "./fake-api.ts";
+import type { PageLoad } from "./page-load.ts";
 import { change, type Patch, turnSite } from "./settings.ts";
 import { readStatus, type Status } from "./status.ts";
 
@@ -21,6 +22,7 @@ const siteOff: Status = {
   site: "example.com",
   covering: ["example.com"],
   ads: true,
+  load: "current",
 };
 
 const settings = {
@@ -33,6 +35,7 @@ const on = (ads: number | undefined): Status => ({
   kind: "on",
   site: "example.com",
   ads,
+  load: "current",
 });
 
 function popup(status: Status | undefined, more: Partial<PopupProps> = {}) {
@@ -72,7 +75,7 @@ describe("before the browser has answered", () => {
 it.each([
   [10, "Blocked on this page: 10 ad requests."],
   [1, "Blocked on this page: 1 ad request."],
-  [0, "Nothing blocked on this page so far."],
+  [0, "Many pages have no ads, so this is normal."],
   [1284, "Blocked on this page: 1,284 ad requests."],
   [undefined, "the ads on this page could not be counted."],
 ])("says what was blocked for %s ads", (ads, sentence) => {
@@ -85,9 +88,19 @@ it.each([
 
 it.each<[string, Status, number, string]>([
   ["on", on(3), 3, "part"],
-  ["ads off", { kind: "adsOff", site: "example.com" }, 3, "none"],
-  ["off", { kind: "off" }, 0, "off"],
-  ["paused", { kind: "paused", until: 1, ads: true }, 0, "paused"],
+  [
+    "ads off",
+    { kind: "adsOff", site: "example.com", load: "current" },
+    3,
+    "none",
+  ],
+  ["off", { kind: "off", load: "current" }, 0, "off"],
+  [
+    "paused",
+    { kind: "paused", until: 1, ads: true, load: "current" },
+    0,
+    "paused",
+  ],
   ["off for the site", siteOff, 1, "siteOff"],
   ["cannot run", { kind: "cannotRun", settings }, 1, "cannotRun"],
   ["not blocking", { kind: "problem", fault: "notBlocking" }, 0, "problem"],
@@ -109,7 +122,9 @@ it.each<[string, Status, number, string]>([
 });
 
 it("offers to turn on again from off", () => {
-  expect(popup({ kind: "off" }).text).toContain("Turn on everywhere");
+  expect(popup({ kind: "off", load: "current" }).text).toContain(
+    "Turn on everywhere",
+  );
 });
 
 it("says that a change was not saved", () => {
@@ -119,11 +134,59 @@ it("says that a change was not saved", () => {
   expect(popup(on(1)).text).not.toContain("The change was not saved");
 });
 
-it("offers a reload after a change, where there is a page to reload", () => {
-  expect(popup(on(1), { reload: true }).text).toContain("Reload page");
-  expect(popup({ kind: "off" }, { reload: true }).text).toContain(
-    "Reload page",
+const loaded = (load: PageLoad, status = on(0)) =>
+  ({ ...status, load }) as Status;
+
+it.each<[PageLoad, string]>([
+  ["stale", "Reload to apply the change"],
+  ["early", "Reload to block ads on this page"],
+])(
+  "offers a reload for a page that was %s, without a change here",
+  (load, title) => {
+    for (const status of [loaded(load), loaded(load, siteOff)]) {
+      const { text } = popup(status);
+      expect(text).toContain(title);
+      expect(text).toContain(
+        "Text you have not sent yet on the page may be lost.",
+      );
+      expect(text).toContain("Reload page");
+      expect(text).not.toContain("this is normal");
+    }
+  },
+);
+
+it.each<PageLoad>(["current", "switchedBack"])(
+  "offers no reload for a page that is %s, whatever was changed here",
+  (load) => {
+    expect(popup(loaded(load), { reload: true }).text).not.toContain(
+      "Reload page",
+    );
+  },
+);
+
+it.each<PageLoad>(["stale", "early", "switchedBack", "unknown"])(
+  "does not call zero normal for a page that is %s",
+  (load) => {
+    const { text } = popup(loaded(load));
+    expect(text).toContain("Nothing blocked on this page so far.");
+    expect(text).not.toContain("this is normal");
+  },
+);
+
+it("keeps the count beside the offer", () => {
+  const { text } = popup(loaded("early", on(2)));
+  expect(text).toContain("Blocked on this page: 2 ad requests.");
+  expect(text).toContain("Reload page");
+});
+
+it("goes by the change made here where the load time is not known", () => {
+  expect(popup(loaded("unknown")).text).not.toContain("Reload page");
+  expect(popup(loaded("unknown"), { reload: true }).text).toContain(
+    "Reload to apply the change",
   );
+  expect(
+    popup({ kind: "problem", fault: "unknown" }, { reload: true }).text,
+  ).toContain("Reload page");
   expect(
     popup({ kind: "cannotRun", settings }, { reload: true }).text,
   ).not.toContain("Reload page");
@@ -142,7 +205,12 @@ it("names the site and offers the pause while on", () => {
 });
 
 it("says when a pause ends and offers to resume", () => {
-  const { text } = popup({ kind: "paused", until, ads: true });
+  const { text } = popup({
+    kind: "paused",
+    until,
+    ads: true,
+    load: "current",
+  });
   expect(text).toContain(`Paused until ${end}`);
   expect(text).toContain("Resume now");
   expect(text).not.toContain("Pause for");
@@ -202,7 +270,7 @@ it.each<[Status, string, string]>([
     "Off for this site. Ad blocking is off, so nothing is blocked on other sites either.",
   ],
   [
-    { kind: "paused", until: 1, ads: true },
+    { kind: "paused", until: 1, ads: true, load: "current" },
     "This applies everywhere. Shield starts again by itself at that time.",
     "This applies everywhere. The pause ends by itself, but ad blocking is off, so nothing will be blocked then.",
   ],

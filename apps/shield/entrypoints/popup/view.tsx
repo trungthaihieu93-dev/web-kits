@@ -43,9 +43,13 @@ export type PopupProps = {
   titleRef?: RefObject<HTMLHeadingElement | null>;
 };
 
-function onDetail(t: Text, ads: number | undefined): string {
+// Zero is called normal only for a page known to have been blocked all along.
+function onDetail(
+  t: Text,
+  { ads, load }: Extract<Status, { kind: "on" }>,
+): string {
   if (ads === undefined) return t("onNoCount");
-  if (ads === 0) return t("onZero");
+  if (ads === 0) return t(load === "current" ? "onZero" : "onZeroSoFar");
   return ads === 1 ? t("onOne") : t("onMany", ads.toLocaleString("en-US"));
 }
 
@@ -143,7 +147,7 @@ function card({ t, status, onChange, onDetails }: PopupProps) {
         icon: "part",
         title: t("onTitle"),
         site: status.site,
-        lines: [onDetail(t, status.ads), t("noPopups")],
+        lines: [onDetail(t, status), t("noPopups")],
       } as const;
   }
 }
@@ -153,6 +157,13 @@ export function Popup(props: PopupProps) {
   if (!status && !slow) return <Screen title={t("extName")} />;
   const { icon, lines, ...shown } = card(props);
   const onPage = status?.kind === "on" || status?.kind === "adsOff";
+  const load = status && "load" in status ? status.load : undefined;
+  // Where the time of the page's load is not known, a change made in this popup
+  // is all there is to go by.
+  const offered =
+    load === "stale" ||
+    load === "early" ||
+    (reload && (load === undefined || load === "unknown"));
   // Where a page cannot be run on, the pause stands in place of the switch.
   const pausedElsewhere =
     status?.kind === "cannotRun" &&
@@ -186,8 +197,8 @@ export function Popup(props: PopupProps) {
           {t("openDetailsFailedDetail")}
         </Note>
       )}
-      {reload && status && status.kind !== "cannotRun" && (
-        <Note title={t("reloadTitle")}>
+      {offered && status && status.kind !== "cannotRun" && (
+        <Note title={t(load === "early" ? "reloadToBlock" : "reloadTitle")}>
           {t("reloadDetail")}
           <ActionButton label={t("reloadButton")} onClick={props.onReload} />
         </Note>

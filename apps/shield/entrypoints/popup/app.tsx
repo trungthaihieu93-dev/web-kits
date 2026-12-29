@@ -54,7 +54,9 @@ export function App() {
   async function onChange(patch: Patch) {
     if (busy.current) return;
     busy.current = true;
-    // A reload already offered is still owed after a change that switches nothing.
+    // For a page with no known load time: a reload already offered is still owed
+    // after a change that switches nothing, and no longer after one that
+    // switches back.
     const offered = outcome.reload;
     setOutcome({ saveFailed: false, reload: false });
     const host = await currentTab()
@@ -65,7 +67,7 @@ export function App() {
     changed.current = true;
     setOutcome({
       saveFailed: made === "failed",
-      reload: made === "switched" || (made === "same" && offered),
+      reload: made === "switched" ? !offered : made === "same" && offered,
     });
     setStatus(next);
     busy.current = false;

@@ -86,7 +86,7 @@ While the extension is on for the page and has a count above zero, the number on
 #### Scenario: Zero blocked
 
 - **WHEN** nothing is blocked on the page
-- **THEN** **Zero blocked** is normal and is not an error.
+- **THEN** **Zero blocked** is normal and is not an error. The popup calls it normal only for a page known to have been blocked ever since it was loaded.
 
 ### Requirement: Pause and off
 
@@ -111,6 +111,36 @@ The popup MUST NOT reload a page by itself.
 
 - **WHEN** a change needs a reload
 - **THEN** **After a change** that needs a reload, the popup offers "Reload page". It never reloads by itself: a form could be lost.
+
+### Requirement: Reload is offered until the page is loaded again
+
+A page loaded before the current blocking choice applied to it SHALL get "Reload page", also after the popup is closed and opened again, until the page is reloaded or left.
+
+#### Scenario: Which changes
+
+- **WHEN** the extension is installed, ads, the site, the master switch or the pause change in either direction, or a pause ends by itself
+- **THEN** a page loaded before that shows "Reload to apply the change", or "Reload to block ads on this page" when it was open before installation, and the warning about unsent text
+
+#### Scenario: Changed back
+
+- **WHEN** the choice is switched back before the page is loaded again
+- **THEN** no reload is offered, and zero blocked is not called normal
+
+#### Scenario: Load time not known
+
+- **WHEN** the browser does not say when the page was loaded
+- **THEN** zero blocked reads only "Nothing blocked on this page so far." and a reload is offered only for a change made in the open popup
+
+#### Scenario: A page older than the record
+
+- **WHEN** the browser or the extension was restarted, or the extension was turned off and on in the browser's list, and the page was loaded before that
+- **THEN** it may get no reload offer, or a change made in the popup may offer a reload it does not need; zero blocked is never called normal. Criterion 16 does not cover such a page. A page loaded afterwards is judged as usual
+
+#### Scenario: Criterion 16
+
+- **WHEN** test page with 10 listed ads, (a) open before installation, (b) "Block ads" turned off, page reloaded, turned on again; the popup is closed and opened again
+- **THEN** it passes if: The popup offers "Reload page" and does not call the page normal; after the reload 10 of 10 are blocked and the offer is gone
+- **Proof:** Video
 
 ### Requirement: A site is its registrable domain
 

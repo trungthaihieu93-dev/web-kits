@@ -112,6 +112,20 @@ async function exceptedRequest(page: Page): Promise<string> {
 const load = async (browser: Browser, path: string) =>
   (await browser.send<{ id: string }>("Extensions.loadUnpacked", { path })).id;
 
+// The browser runs the hook that notes the installation a moment after it, and
+// a page loaded in between counts as open before it.
+const installNoted = async (browser: Browser, id: string) => {
+  const background = await worker(browser, id);
+  await until(
+    "the time of installation",
+    () =>
+      background.evaluate<boolean>(
+        "chrome.storage.local.get('installedAt').then((s) => 'installedAt' in s)",
+      ),
+    Boolean,
+  );
+};
+
 const rulesets = async (browser: Browser, id: string) =>
   (await worker(browser, id)).evaluate<string[]>(
     "chrome.declarativeNetRequest.getEnabledRulesets()",
@@ -392,6 +406,299 @@ async function siteNames(
   }
 }
 
+const applyTitle = "Reload to apply the change";
+const blockTitle = "Reload to block ads on this page";
+const normal = "so this is normal";
+const soFar = "Nothing blocked on this page so far.";
+
+/** What the popup of a tab says about loading the page again. */
+async function offer(browser: Browser, id: string, tab: Page) {
+  const popup = await openPopup(browser, id, tab);
+  const text = await textOf(popup);
+  await closePopup(browser, popup);
+  return {
+    offer: [applyTitle, blockTitle].find((title) => text.includes(title)),
+    button: text.includes("Reload page"),
+    normal: text.includes(normal),
+  };
+}
+const none = { offer: undefined, button: false };
+const owed = { offer: applyTitle, button: true, normal: false };
+
+/** Presses controls in the popup of a tab, then closes it. */
+async function choose(
+  browser: Browser,
+  id: string,
+  tab: Page,
+  ...steps: [label: string, then: string][]
+): Promise<void> {
+  const popup = await openPopup(browser, id, tab);
+  for (const [label, then] of steps) await press(popup, label, then);
+  await closePopup(browser, popup);
+}
+
+/**
+ * A page loaded before the choice of now applied to it, in a browser of its
+ * own, where the test page is open before the extension is installed.
+ */
+async function reloadOffer(
+  name: BrowserName,
+  extension: string,
+): Promise<void> {
+  console.log(" the reload offer");
+  const web = await server();
+  const browser = start(name, web.port, {});
+  try {
+    const early = await browser.open(testPage);
+    expect("open before installation", await loaded(early), allLoaded(10));
+    await pause(1000);
+    const id = await load(browser, extension);
+    await installNoted(browser, id);
+    const before = { offer: blockTitle, button: true, normal: false };
+    expect("its popup", await offer(browser, id, early), before);
+    expect("opened again", await offer(browser, id, early), before);
+    let popup = await openPopup(browser, id, early);
+    expect(
+      "it does not call the page normal",
+      (await textOf(popup)).includes(soFar),
+      true,
+    );
+    await closePopup(browser, popup);
+    // A request the page makes now is blocked, and the offer is still there.
+    await early.evaluate("new Image().src = 'http://adnxs.com/late.png'");
+    await pause(500);
+    popup = await openPopup(browser, id, early);
+    expect(
+      "a count beside the offer",
+      [(await facts(popup)).count, (await textOf(popup)).includes(blockTitle)],
+      ["1", true],
+    );
+    // It was never filtered, so ads off leaves it nothing to apply. Read in
+    // the popup that made the change.
+    for (const [label, then, offered] of [
+      ["Block ads", "Nothing is being blocked", false],
+      ["Block ads", "Blocking ads only", true],
+    ] as const) {
+      await press(popup, label, then);
+      const text = await textOf(popup);
+      expect(
+        `${then}: offered`,
+        [text.includes("Reload page"), text.includes(blockTitle)],
+        [offered, offered],
+      );
+    }
+    await early.evaluate("document.body.dataset.done = ''");
+    await clickButton(popup, "Reload page");
+    await pause(500);
+    expect("after Reload page", await loaded(early), allBlocked(10));
+    popup = await openPopup(browser, id, early);
+    expect("10 counted", (await facts(popup)).count, "10");
+    expect("and no offer", (await facts(popup)).reload, false);
+    await closePopup(browser, popup);
+
+    console.log("  ads off, reload, ads on");
+    const tab = await browser.open(`${testPage}?for=offer`);
+    await loaded(tab);
+    await choose(browser, id, tab, ["Block ads", "Nothing is being blocked"]);
+    expect("off, not yet reloaded", await offer(browser, id, tab), owed);
+    expect(
+      "reloaded with ads off",
+      await reloadTab(tab, `${testPage}?for=offer`),
+      allLoaded(10),
+    );
+    expect("no offer then", await offer(browser, id, tab), {
+      ...none,
+      normal: false,
+    });
+    await choose(browser, id, tab, ["Block ads", "Blocking ads only"]);
+    expect("on again, opened again", await offer(browser, id, tab), owed);
+    popup = await openPopup(browser, id, tab);
+    await tab.evaluate("document.body.dataset.done = ''");
+    await clickButton(popup, "Reload page");
+    await pause(500);
+    expect("10 of 10 blocked", await loaded(tab), allBlocked(10));
+    expect("and the offer is gone", await offer(browser, id, tab), {
+      ...none,
+      normal: false,
+    });
+
+    console.log("  changed back, two tabs, leaving the page");
+    const plain = "http://news.test/plain";
+    const first = await browser.open(plain);
+    const second = await browser.open(`${plain}?second`);
+    expect("a page without ads", await offer(browser, id, first), {
+      ...none,
+      normal: true,
+    });
+    for (const [off, then, back, restored] of [
+      ["Block ads", "Nothing is being", "Block ads", "Blocking ads only"],
+      ["Block on", "Off on", "Turn on for this site", "Blocking ads only"],
+      [
+        "Shield on everywhere",
+        "Off everywhere",
+        "Turn on everywhere",
+        "Blocking ads only",
+      ],
+      ["Pause for", "Paused until", "Resume now", "Blocking ads only"],
+    ] as const) {
+      await choose(browser, id, first, [off, then]);
+      expect(`${off}: first tab`, await offer(browser, id, first), owed);
+      expect(`${off}: second tab`, await offer(browser, id, second), owed);
+      await choose(browser, id, first, [back, restored]);
+      // No offer, and not called normal either: it could have asked for ads.
+      expect(`${off}: changed back`, await offer(browser, id, first), {
+        ...none,
+        normal: false,
+      });
+    }
+    await choose(browser, id, first, ["Block ads", "Nothing is being"]);
+    await reloadTab(second, `${plain}?second`).catch(() => undefined);
+    await second.evaluate("location.reload()");
+    await pause(500);
+    expect("the reloaded tab owes nothing", await offer(browser, id, second), {
+      ...none,
+      normal: false,
+    });
+    expect("the other still does", await offer(browser, id, first), owed);
+    await first.evaluate(`history.pushState({}, "", "/plain?inside")`);
+    expect(
+      "an address changed in place",
+      await offer(browser, id, first),
+      owed,
+    );
+    await first.evaluate(`location.assign("${plain}?next")`);
+    await pause(500);
+    expect("another page", await offer(browser, id, first), {
+      ...none,
+      normal: false,
+    });
+
+    console.log("  the service worker stopped in between");
+    const stopped = (
+      await browser.send<{
+        targetInfos: { targetId: string; url: string; type: string }[];
+      }>("Target.getTargets", { filter: [{}] })
+    ).targetInfos.find(
+      (t) => t.type === "service_worker" && t.url.includes(id),
+    );
+    if (stopped) {
+      await browser.send("Target.closeTarget", { targetId: stopped.targetId });
+    }
+    expect("there was a worker to stop", !!stopped, true);
+    await choose(browser, id, first, ["Block ads", "Blocking ads only"]);
+    expect(
+      "the offer for the page loaded with ads off",
+      await offer(browser, id, first),
+      owed,
+    );
+
+    console.log("  a page that loads while the change is being applied");
+    const busy = await browser.open(`${testPage}?for=meanwhile`);
+    await loaded(busy);
+    popup = await openPopup(browser, id, busy);
+    await popup.evaluate(
+      `const real = chrome.declarativeNetRequest.updateEnabledRulesets;
+       chrome.declarativeNetRequest.updateEnabledRulesets = (options) =>
+         new Promise((done) => setTimeout(done, 3000)).then(() =>
+           real.call(chrome.declarativeNetRequest, options))`,
+    );
+    await clickSwitch(popup, "Block ads");
+    expect(
+      "it loads under the choice before",
+      await reloadTab(busy, `${testPage}?for=meanwhile`),
+      allBlocked(10),
+    );
+    await until(
+      "off",
+      () => textOf(popup),
+      (text) => text.includes("Nothing is being blocked"),
+    );
+    expect(
+      "and is owed a reload",
+      (await textOf(popup)).includes(applyTitle),
+      true,
+    );
+    await press(popup, "Block ads", "Blocking ads only");
+    await closePopup(browser, popup);
+
+    console.log("  a pause that ends by itself");
+    const paused = await browser.open(`chrome-extension://${id}/manifest.json`);
+    const end = Date.now() + 6000;
+    await paused.evaluate(`chrome.storage.local.set({ pausedUntil: ${end} })`);
+    // The popup brings the browser to the stored pause.
+    const during = await browser.open(`${testPage}?for=pause-end`);
+    await choose(browser, id, during);
+    expect(
+      "loaded during the pause",
+      await reloadTab(during, `${testPage}?for=pause-end`),
+      allLoaded(10),
+    );
+    await pause(Math.max(0, end - Date.now()) + 1000);
+    expect("after it ended", await offer(browser, id, during), owed);
+  } finally {
+    await browser.close();
+    web.close();
+  }
+}
+
+/**
+ * A page loaded while the extension was turned off in the browser's list, in a
+ * browser of its own, so that the browser still gives the popup its counts.
+ */
+async function turnedOff(name: BrowserName, extension: string): Promise<void> {
+  console.log(" turned off in the browser's list of extensions");
+  const web = await server();
+  const browser = start(name, web.port, {});
+  try {
+    const id = await load(browser, extension);
+    await installNoted(browser, id);
+    await pause(1000);
+    const list = await browser.open(`${name}://extensions/`);
+    const enable = (on: boolean) =>
+      list.evaluate(`chrome.management.setEnabled("${id}", ${on})`);
+    await enable(false);
+    await pause(1000);
+    const unguarded = await browser.open(testPage);
+    expect("loaded while it is off", await loaded(unguarded), allLoaded(10));
+    await enable(true);
+    // It starts its record anew by itself, a moment after it is turned on.
+    const background = await worker(browser, id);
+    await until(
+      "the new record",
+      () =>
+        background.evaluate<boolean>(
+          "chrome.storage.session.get('since').then((s) => 'since' in s)",
+        ),
+      Boolean,
+    );
+    // Opened before any popup, so that the extension has to see to it alone.
+    const back = await browser.open("http://news.test/plain");
+    let popup = await openPopup(browser, id, unguarded);
+    const text = await textOf(popup);
+    expect(
+      "that page: nothing blocked so far, not called normal, no offer",
+      [soFar, normal, "Reload page"].map((part) => text.includes(part)),
+      [true, false, false],
+    );
+    await closePopup(browser, popup);
+    expect("a page loaded once it is back", await offer(browser, id, back), {
+      ...none,
+      normal: true,
+    });
+    expect(
+      "after the user reloads",
+      await reloadTab(unguarded, testPage),
+      allBlocked(10),
+    );
+    popup = await openPopup(browser, id, unguarded);
+    expect("10 counted then", (await facts(popup)).count, "10");
+    await closePopup(browser, popup);
+  } finally {
+    await browser.close();
+    web.close();
+  }
+}
+
 /** A name that a wider site which is off covers, and the ads switch off. */
 async function coveredAndAdsOff(browser: Browser, id: string): Promise<void> {
   console.log(" a host that a wider site covers");
@@ -497,6 +804,8 @@ async function limitedAccess(
   await access("ON_CLICK");
   await pause(1000);
   expect("nothing is blocked", await reloadTab(tab, limited), allLoaded(4));
+  const without = await browser.open(`${limited}&tab=2`);
+  await loaded(without);
   // With access on "On click", the browser answers the first click on the icon
   // itself, asking for a reload, and opens no popup.
   const first = await openPopup(browser, id, tab).then(
@@ -531,6 +840,15 @@ async function limitedAccess(
   expect("Open extension details opens it", opened, true);
   await access("ON_ALL_SITES");
   await pause(1000);
+  // So no popup can call a page that was loaded without access normal.
+  expect(
+    "a page loaded without access: the click is still the browser's",
+    await openPopup(browser, id, without).then(
+      () => "a popup",
+      () => "no popup",
+    ),
+    "no popup",
+  );
   expect("all sites again", await reloadTab(tab, limited), allBlocked(4));
   const again = await openPopup(browser, id, tab);
   expect("popup then", (await facts(again)).title, "Blocking ads only");
@@ -564,6 +882,7 @@ async function check(name: BrowserName): Promise<void> {
         )[0] as string)
       : await load(browser, extension);
     let background = await worker(browser, id);
+    await installNoted(browser, id);
     // Asked from a page: a worker that stops in between would never answer.
     const extra = await exceptedRequest(
       await browser.open(`chrome-extension://${id}/manifest.json`),
@@ -755,11 +1074,26 @@ async function check(name: BrowserName): Promise<void> {
         ),
         [],
       );
+      // The record follows the rules a moment later, and a page loaded in
+      // between is judged by the choice from before.
+      await until(
+        "the new record",
+        () =>
+          look.evaluate<boolean>(
+            "chrome.storage.session.get('since').then((s) => 'since' in s)",
+          ),
+        Boolean,
+      );
       const later = await browser.open(testPage);
       expect(
         "nothing blocked",
         await loaded(later),
         "10 ad loaded, 10 ordinary loaded",
+      );
+      expect(
+        "no offer on a page loaded after the restart",
+        await offer(browser, id, later),
+        { offer: undefined, button: false, normal: false },
       );
       expect("the choices after the restart", await choices(look), {
         sites: ["example.com.vn"],
@@ -846,6 +1180,8 @@ async function check(name: BrowserName): Promise<void> {
     await browser.close();
     web.close();
   }
+  await reloadOffer(name, extension);
+  await turnedOff(name, extension);
   console.log(
     " number on the icon, read through a copy with one permission more",
   );

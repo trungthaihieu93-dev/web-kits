@@ -9,6 +9,9 @@ import {
   turnSite,
 } from "./settings.ts";
 
+// What the user chose, without the record of when blocking switched.
+const choice = ({ lastSwitch, ...chosen }: Record<string, unknown>) => chosen;
+
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -58,7 +61,11 @@ it("keeps the ads choice through off and on again", async () => {
   expect(await change(api, { ads: false })).toBe("switched");
   expect(await change(api, { enabled: false })).toBe("same");
   expect(await change(api, { enabled: true })).toBe("same");
-  expect(state.stored).toEqual({ ads: false, enabled: true, pausedUntil: 0 });
+  expect(choice(state.stored)).toEqual({
+    ads: false,
+    enabled: true,
+    pausedUntil: 0,
+  });
   expect(state.enabled).toBe(false);
 });
 
@@ -86,7 +93,7 @@ describe("a change the browser rejects", () => {
     const { api, state } = fakeApi();
     state.faults.add(fault);
     expect(await change(api, { ads: false })).toBe("failed");
-    expect(state.stored).toEqual({});
+    expect(choice(state.stored)).toEqual({});
     expect(state.enabled).toBe(true);
   });
 });
@@ -157,7 +164,7 @@ describe("a pause", () => {
       expect(await change(api, pauseNow())).toBe("failed");
       expect(state).toMatchObject({ enabled: true, badge: true });
       expect(state.alarm).toBeUndefined();
-      expect(state.stored).toEqual({});
+      expect(choice(state.stored)).toEqual({});
     },
   );
 });
@@ -165,7 +172,7 @@ describe("a pause", () => {
 describe("the site switch", () => {
   const rulesOf = (state: ReturnType<typeof fakeApi>["state"]) => [
     state.dynamic.length,
-    state.session.length,
+    state.sessionRules.length,
   ];
 
   it("adds its rules, keeps the rest blocking and takes them away", async () => {
@@ -194,7 +201,7 @@ describe("the site switch", () => {
   it("puts the rules of service workers back after a browser restart", async () => {
     const { api, state } = fakeApi({ stored: { offSites: ["example.com"] } });
     await reconcile(api);
-    state.session = [];
+    state.sessionRules = [];
     await reconcile(api);
     expect(rulesOf(state)).toEqual([1, 1]);
   });
@@ -207,7 +214,7 @@ describe("the site switch", () => {
       expect(
         await change(api, turnSite("example.com", false), "example.com"),
       ).toBe("failed");
-      expect(state.stored).toEqual({});
+      expect(choice(state.stored)).toEqual({});
       state.faults.clear();
       await reconcile(api);
       expect(rulesOf(state)).toEqual([0, 0]);
