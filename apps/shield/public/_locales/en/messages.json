@@ -1,53 +1,167 @@
 {
-  "extName": { "message": "Shield" },
+  "extName": {
+    "message": "Shield"
+  },
   "extDescription": {
     "message": "Blocks listed ads. It cannot block pop-ups yet."
   },
-  "checking": { "message": "Checking this page…" },
-  "onTitle": { "message": "Blocking ads only" },
+  "checking": {
+    "message": "Checking this page…"
+  },
+  "onTitle": {
+    "message": "Blocking ads only"
+  },
   "onMany": {
     "message": "Blocked on this page: $COUNT$ ads.",
-    "placeholders": { "count": { "content": "$1" } }
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
   },
-  "onOne": { "message": "Blocked on this page: 1 ad." },
+  "onOne": {
+    "message": "Blocked on this page: 1 ad."
+  },
   "onZero": {
     "message": "Nothing blocked on this page so far. Many pages have no ads, so this is normal."
   },
   "onNoCount": {
     "message": "Blocking works, but the ads on this page could not be counted."
   },
-  "noPopups": { "message": "This version cannot block pop-ups yet." },
-  "adsOffTitle": { "message": "Nothing is being blocked" },
-  "adsOffDetail": { "message": "Ad blocking is off." },
-  "offTitle": { "message": "Off everywhere" },
+  "noPopups": {
+    "message": "This version cannot block pop-ups yet."
+  },
+  "adsOffTitle": {
+    "message": "Nothing is being blocked"
+  },
+  "adsOffDetail": {
+    "message": "Ad blocking is off."
+  },
+  "offTitle": {
+    "message": "Off everywhere"
+  },
   "offDetail": {
     "message": "Shield blocks nothing until you turn it on again."
   },
-  "turnOn": { "message": "Turn on everywhere" },
-  "cannotRunTitle": { "message": "Cannot run on this page" },
-  "cannotRunDetail": {
-    "message": "The browser keeps extensions out of its own pages and extension stores."
+  "turnOn": {
+    "message": "Turn on everywhere"
   },
-  "notBlockingTitle": { "message": "Ads are not being blocked" },
+  "cannotRunTitle": {
+    "message": "Cannot run on this page"
+  },
+  "cannotRunDetail": {
+    "message": "Shield works only on websites. The browser also keeps extensions out of its own pages and extension stores."
+  },
+  "notBlockingTitle": {
+    "message": "Ads are not being blocked"
+  },
   "notBlockingDetail": {
     "message": "The filter lists did not load. Close and reopen the browser; if this stays, install Shield again."
   },
-  "stillBlockingTitle": { "message": "Ads are still being blocked" },
+  "stillBlockingTitle": {
+    "message": "Ads are still being blocked"
+  },
   "stillBlockingDetail": {
     "message": "The browser did not apply your choice. Close and reopen the browser; if this stays, install Shield again."
   },
-  "unknownTitle": { "message": "Shield could not check its state" },
+  "unknownTitle": {
+    "message": "Shield could not check its state"
+  },
   "unknownDetail": {
     "message": "The browser did not answer. Close and reopen the browser; if this stays, install Shield again."
   },
-  "saveFailed": { "message": "The change was not saved" },
-  "saveFailedDetail": { "message": "Your earlier choice is kept. Try again." },
-  "reloadTitle": { "message": "Reload to apply the change" },
+  "saveFailed": {
+    "message": "The change was not saved"
+  },
+  "saveFailedDetail": {
+    "message": "Your earlier choice is kept. Try again."
+  },
+  "reloadTitle": {
+    "message": "Reload to apply the change"
+  },
   "reloadDetail": {
     "message": "Text you have not sent yet on the page may be lost."
   },
-  "reloadButton": { "message": "Reload page" },
-  "adsSwitch": { "message": "Block ads" },
-  "allSites": { "message": "All sites" },
-  "masterSwitch": { "message": "Shield on everywhere" }
+  "reloadButton": {
+    "message": "Reload page"
+  },
+  "adsSwitch": {
+    "message": "Block ads"
+  },
+  "allSites": {
+    "message": "All sites"
+  },
+  "masterSwitch": {
+    "message": "Shield on everywhere"
+  },
+  "siteSwitch": {
+    "message": "Block on $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteOffTitle": {
+    "message": "Off on $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "siteOffDetail": {
+    "message": "Off for this site only. Other sites are still covered."
+  },
+  "siteOffAdsOffDetail": {
+    "message": "Off for this site. Ad blocking is off, so nothing is blocked on other sites either."
+  },
+  "turnSiteOn": {
+    "message": "Turn on for this site"
+  },
+  "pausedTitle": {
+    "message": "Paused until $TIME$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "pausedDetail": {
+    "message": "This applies everywhere. Shield starts again by itself at that time."
+  },
+  "pausedAdsOffDetail": {
+    "message": "This applies everywhere. The pause ends by itself, but ad blocking is off, so nothing will be blocked then."
+  },
+  "resume": {
+    "message": "Resume now"
+  },
+  "pauseButton": {
+    "message": "Pause for $MINUTES$ minutes",
+    "placeholders": {
+      "minutes": {
+        "content": "$1"
+      }
+    }
+  },
+  "noAccessTitle": {
+    "message": "Limited on $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "noAccessDetail": {
+    "message": "The browser limits Shield on this site, so ads may not be blocked. In the browser’s list of extensions, open the details of Shield, find “Site access” and choose “On all sites”."
+  },
+  "openDetails": {
+    "message": "Open extension details"
+  },
+  "openDetailsFailed": {
+    "message": "The browser did not open that page"
+  },
+  "openDetailsFailedDetail": {
+    "message": "Follow the steps above."
+  }
 }

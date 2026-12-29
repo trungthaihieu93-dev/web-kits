@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "./fake-api.ts";
-import { type Match, readStatus, siteOf } from "./status.ts";
+import { siteOf } from "./site.ts";
+import { type Match, readStatus } from "./status.ts";
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -20,7 +21,7 @@ it("counts the blocked ads of the page and nothing else", async () => {
   });
   expect(await readStatus(api, notBlock)).toEqual({
     kind: "on",
-    site: "news.example.com",
+    site: "example.com",
     ads: 2,
   });
   expect(state.askedTabs).toEqual([{ tabId: 7 }]);
@@ -48,7 +49,7 @@ it("says off, then which part is off", async () => {
   });
   expect(await status({ stored: { ads: false } })).toEqual({
     kind: "adsOff",
-    site: "news.example.com",
+    site: "example.com",
   });
 });
 
@@ -108,12 +109,178 @@ describe("a page the extension cannot run on", () => {
     state.faults.add("updateEnabledRulesets");
     expect(await readStatus(api, notBlock)).toEqual({
       kind: "cannotRun",
-      settings: { enabled: false, ads: true },
+      settings: {
+        enabled: false,
+        ads: true,
+        offSites: [],
+        pausedUntil: 0,
+      },
     });
   });
 
   it("does not take in the rest of those hosts", () => {
-    expect(siteOf("https://chrome.google.com/")).toBe("chrome.google.com");
+    expect(siteOf("https://chrome.google.com/")).toBe("google.com");
     expect(siteOf("http://example.com:8080/addons")).toBe("example.com");
+  });
+});
+
+const soon = () => Date.now() + 60_000;
+const off = { offSites: ["example.com"] };
+
+// The state still says what it is when the ads switch is off, and carries that.
+it.each<[string, Record<string, unknown>, object]>([
+  ["off for a site", off, { kind: "siteOff" }],
+  ["paused", { pausedUntil: Number.MAX_SAFE_INTEGER }, { kind: "paused" }],
+  [
+    "paused and off for the site",
+    { ...off, pausedUntil: Number.MAX_SAFE_INTEGER },
+    { kind: "paused" },
+  ],
+])("with ads off and %s, says that ads are off", async (_name, more, kind) => {
+  expect(await status({ stored: { ...more, ads: false } })).toMatchObject({
+    ...kind,
+    ads: false,
+  });
+  expect(await status({ stored: more })).toMatchObject({ ...kind, ads: true });
+});
+
+describe("a site that is off above another name", () => {
+  it.each([
+    ["https://bucket.s3.amazonaws.com/x", "amazonaws.com"],
+    ["http://app.localhost:3000/", "localhost"],
+    ["https://someone.github.io./", "github.io"],
+  ])("%s is off under %s, which covers it", async (url, name) => {
+    const stored = { offSites: [name] };
+    // `github.io` seen as a page is that host only, so it covers nothing else.
+    const wanted = name === "github.io" ? "on" : "siteOff";
+    expect(await status({ stored, url })).toMatchObject({ kind: wanted });
+    if (wanted === "siteOff") {
+      expect(await status({ stored, url })).toMatchObject({
+        site: name,
+        covering: [name],
+      });
+    }
+  });
+
+  it("names the widest of the sites that cover it", async () => {
+    const stored = {
+      offSites: ["bucket.s3.amazonaws.com", "amazonaws.com", "other.org"],
+    };
+    expect(
+      await status({ stored, url: "https://bucket.s3.amazonaws.com/" }),
+    ).toMatchObject({
+      kind: "siteOff",
+      site: "amazonaws.com",
+      covering: ["amazonaws.com", "bucket.s3.amazonaws.com"],
+    });
+  });
+
+  it("is not covered by a name that only ends the same", async () => {
+    const stored = { offSites: ["localhost"] };
+    expect(await status({ stored, url: "http://notlocalhost/" })).toMatchObject(
+      { kind: "on" },
+    );
+  });
+});
+
+// The master switch, the pause and the site switch in every combination.
+it.each<[string, boolean, boolean, boolean, string]>([
+  ["nothing", false, false, false, "on"],
+  ["site", false, false, true, "siteOff"],
+  ["pause", false, true, false, "paused"],
+  ["pause and site", false, true, true, "paused"],
+  ["master", true, false, false, "off"],
+  ["master and site", true, false, true, "off"],
+  ["master and a pause left over", true, true, false, "off"],
+  ["all three", true, true, true, "off"],
+])("with %s off says %s", async (_name, master, paused, site, kind) => {
+  const stored = {
+    enabled: !master,
+    pausedUntil: paused ? soon() : 0,
+    offSites: site ? ["example.com"] : [],
+  };
+  expect(await status({ stored })).toMatchObject({ kind });
+});
+
+it("says when the pause ends", async () => {
+  const pausedUntil = soon();
+  expect(await status({ stored: { pausedUntil } })).toEqual({
+    kind: "paused",
+    until: pausedUntil,
+    ads: true,
+  });
+});
+
+it("says nothing of a pause that has ended", async () => {
+  expect(
+    await status({ stored: { pausedUntil: Date.now() - 1 } }),
+  ).toMatchObject({ kind: "on" });
+});
+
+it("is off for a site on each of its hosts and nowhere else", async () => {
+  expect(await status({ stored: off })).toEqual({
+    kind: "siteOff",
+    site: "example.com",
+    covering: ["example.com"],
+    ads: true,
+  });
+  expect(
+    await status({ stored: off, url: "https://other.example.org/" }),
+  ).toMatchObject({ kind: "on" });
+});
+
+describe("limited access to a site", () => {
+  const access = (origin: string) => !origin.includes("example.com");
+
+  it.each([
+    ["on", {}],
+    ["off", { enabled: false }],
+    ["paused", { pausedUntil: Number.MAX_SAFE_INTEGER }],
+    ["off for the site", off],
+  ])("is a problem, also when %s", async (_name, stored) => {
+    expect(await status({ stored, access })).toEqual({
+      kind: "problem",
+      fault: "noAccess",
+      site: "example.com",
+    });
+  });
+
+  it("is asked for the host of the page", async () => {
+    const asked: string[] = [];
+    await status({
+      url: "http://news.example.com:81/x",
+      access: (origin) => asked.push(origin) > 0,
+    });
+    expect(asked).toContain("http://news.example.com/*");
+  });
+
+  it("is unknown when the browser cannot say", async () => {
+    const { api, state } = fakeApi();
+    state.faults.add("contains");
+    expect(await readStatus(api, notBlock)).toEqual({
+      kind: "problem",
+      fault: "unknown",
+    });
+  });
+});
+
+describe("a site rule that is not what was chosen", () => {
+  it("is missing: the site is still blocked, and that is said", async () => {
+    const { api, state } = fakeApi({ stored: off });
+    state.faults.add("updateDynamicRules");
+    expect(await readStatus(api, notBlock)).toEqual({
+      kind: "problem",
+      fault: "stillBlocking",
+    });
+  });
+
+  it("is left over: the site is not blocked, and that is said", async () => {
+    const { api, state } = fakeApi();
+    state.dynamic = [{ id: 1, condition: { requestDomains: ["example.com"] } }];
+    state.faults.add("updateDynamicRules");
+    expect(await readStatus(api, notBlock)).toEqual({
+      kind: "problem",
+      fault: "notApplied",
+    });
   });
 });

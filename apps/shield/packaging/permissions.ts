@@ -1,5 +1,5 @@
 // What the manifest asks for: the table of the privacy-and-permissions spec.
-// `scripting` and `alarms` wait for the slices that hide boxes and pause.
+// `scripting` waits for the slice that hides boxes.
 export const permissions = [
   "declarativeNetRequestWithHostAccess",
   "scripting",

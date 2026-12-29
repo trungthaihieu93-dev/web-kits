@@ -29,6 +29,7 @@
         "@web-kits/ui": "workspace:*",
         "react": "19.3.1",
         "react-dom": "19.3.1",
+        "tldts": "7.0.32",
       },
       "devDependencies": {
         "@adguard/dnr-converter": "3.0.1",

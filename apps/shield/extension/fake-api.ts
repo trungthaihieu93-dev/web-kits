@@ -1,5 +1,5 @@
-// A browser for the tests: it holds the rulesets and the storage the way Chrome
-// does, and can be told to reject a call.
+// A browser for the tests: it holds the rulesets, the rules, the alarm, the
+// badges and the storage the way Chrome does, and can be told to reject a call.
 import type { Api } from "./settings.ts";
 import type { Match } from "./status.ts";
 
@@ -8,8 +8,21 @@ export type Fault =
   | "updateEnabledRulesets"
   | "setExtensionActionOptions"
   | "getMatchedRules"
+  | "getDynamicRules"
+  | "updateDynamicRules"
+  | "getSessionRules"
+  | "updateSessionRules"
   | "get"
-  | "set";
+  | "set"
+  | "query"
+  | "setBadgeText"
+  | "getAlarm"
+  | "createAlarm"
+  | "clearAlarm"
+  | "contains";
+
+type Rule = { id: number; condition: Record<string, unknown> };
+type Update = { removeRuleIds?: number[]; addRules?: Rule[] };
 
 export function fakeApi({
   stored = {},
@@ -17,18 +30,28 @@ export function fakeApi({
   url = "https://news.example.com/article",
   tabId = 7,
   matches = [],
+  otherTabs = [],
+  access = () => true,
 }: {
-  stored?: Record<string, boolean>;
+  stored?: Record<string, unknown>;
   enabled?: boolean;
   url?: string | undefined;
   tabId?: number | null;
   matches?: Match[];
+  otherTabs?: { id: number; url?: string }[];
+  access?: (origin: string) => boolean;
 } = {}) {
   const state = {
     stored: { ...stored },
     enabled,
     badge: undefined as boolean | undefined,
+    /** The badge text a tab has of its own. */
+    tabBadges: new Map<number, string>(),
+    dynamic: [] as Rule[],
+    session: [] as Rule[],
+    alarm: undefined as number | undefined,
     askedTabs: [] as unknown[],
+    ruleWrites: 0,
     faults: new Set<Fault>(),
   };
   const call = async <T>(name: Fault, answer: () => T): Promise<T> => {
@@ -36,6 +59,20 @@ export function fakeApi({
     if (state.faults.has(name)) throw new Error(`${name} rejects`);
     return answer();
   };
+  const updated = (rules: Rule[], { removeRuleIds, addRules }: Update) => {
+    state.ruleWrites += 1;
+    return [
+      ...rules.filter((rule) => !removeRuleIds?.includes(rule.id)),
+      ...(addRules ?? []),
+    ];
+  };
+  const tabs = [
+    {
+      ...(tabId !== null && { id: tabId }),
+      ...(url !== undefined && { url }),
+    },
+    ...otherTabs,
+  ];
   const api = {
     declarativeNetRequest: {
       getEnabledRulesets: () =>
@@ -55,23 +92,53 @@ export function fakeApi({
           state.askedTabs.push(filter);
           return { rulesMatchedInfo: matches };
         }),
+      getDynamicRules: () => call("getDynamicRules", () => state.dynamic),
+      updateDynamicRules: (update: Update) =>
+        call("updateDynamicRules", () => {
+          state.dynamic = updated(state.dynamic, update);
+        }),
+      getSessionRules: () => call("getSessionRules", () => state.session),
+      updateSessionRules: (update: Update) =>
+        call("updateSessionRules", () => {
+          state.session = updated(state.session, update);
+        }),
     },
     storage: {
       local: {
         get: () => call("get", () => ({ ...state.stored })),
-        set: (patch: Record<string, boolean>) =>
+        set: (patch: Record<string, unknown>) =>
           call("set", () => {
             Object.assign(state.stored, patch);
           }),
       },
     },
-    tabs: {
-      query: async () => [
-        {
-          ...(tabId !== null && { id: tabId }),
-          ...(url !== undefined && { url }),
-        },
-      ],
+    tabs: { query: () => call("query", () => tabs) },
+    action: {
+      setBadgeText: ({ tabId: id, text }: { tabId: number; text?: string }) =>
+        call("setBadgeText", () => {
+          if (text === undefined) state.tabBadges.delete(id);
+          else state.tabBadges.set(id, text);
+        }),
+    },
+    alarms: {
+      get: () =>
+        call("getAlarm", () =>
+          state.alarm === undefined
+            ? undefined
+            : { scheduledTime: state.alarm },
+        ),
+      create: (_name: string, { when }: { when: number }) =>
+        call("createAlarm", () => {
+          state.alarm = when;
+        }),
+      clear: () =>
+        call("clearAlarm", () => {
+          state.alarm = undefined;
+        }),
+    },
+    permissions: {
+      contains: ({ origins }: { origins: string[] }) =>
+        call("contains", () => origins.every(access)),
     },
   };
   return { api: api as unknown as Api, state };
