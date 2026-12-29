@@ -51,13 +51,9 @@
   line-height: 24px;
   font-weight: 600;
 }
+/* It takes the focus to be read out, and is nothing to press. */
 .status-title:focus {
   outline: none;
-}
-.status-title:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-  border-radius: 4px;
 }
 .status-site {
   font-weight: 600;

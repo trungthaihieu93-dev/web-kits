@@ -563,6 +563,73 @@ async function check(name: BrowserName, shots: string | undefined) {
     );
     console.log("  a pause that ends with the popup open: Blocking ads only");
 
+    // A click of the mouse on a switch that stays leaves the focus on it, and
+    // the title that takes it from a control that is gone has no box.
+    const clicked = await show(browser, address, {}, "dark");
+    await until("on", () => title(clicked), Boolean);
+    const click = async (label: string) => {
+      const { x, y } = await clicked.evaluate<{ x: number; y: number }>(
+        `(() => { const c = [...document.querySelectorAll('[role="switch"], button')]
+             .find((c) => (c.labels?.length ? [...c.labels].map((l) => l.innerText).join("") : c.innerText)
+               .includes(${JSON.stringify(label)}));
+           const box = (c.getAttribute("role") === "switch"
+             ? c.closest(".row").querySelector(".astryx-switch") : c).getBoundingClientRect();
+           return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()`,
+      );
+      for (const type of ["mousePressed", "mouseReleased"]) {
+        await browser.send(
+          "Input.dispatchMouseEvent",
+          { type, x, y, button: "left", clickCount: 1 },
+          clicked.sessionId,
+        );
+      }
+    };
+    const holder = () =>
+      clicked.evaluate<{ label: string; outline: string }>(
+        `(() => { const c = document.activeElement;
+           return { label: c.labels?.length
+               ? [...c.labels].map((l) => l.innerText).join("") : c.innerText,
+             outline: getComputedStyle(c).outlineStyle }; })()`,
+      );
+    await click("Block ads");
+    await until(
+      "ads off",
+      () => title(clicked),
+      (t) => t === "Nothing is being blocked",
+    );
+    await pause(100);
+    const kept = await holder();
+    expect(
+      "a clicked switch keeps the focus",
+      kept.label === "Block ads",
+      kept.label,
+    );
+    await click("Pause for");
+    await until(
+      "paused",
+      () => title(clicked),
+      (t) => !!t?.startsWith("Paused until"),
+    );
+    await pause(100);
+    const moved = await holder();
+    expect(
+      "the title takes the focus from a control that is gone",
+      moved.label.startsWith("Paused until"),
+      moved.label,
+    );
+    expect("and shows no box", moved.outline === "none", moved.outline);
+    if (shots) {
+      const { data } = await browser.send<{ data: string }>(
+        "Page.captureScreenshot",
+        {},
+        clicked.sessionId,
+      );
+      writeFileSync(
+        join(shots, `${name}-title-focused.png`),
+        Buffer.from(data, "base64"),
+      );
+    }
+
     // The check has to see a fault it is meant to see.
     for (const [fault, style] of [
       [
