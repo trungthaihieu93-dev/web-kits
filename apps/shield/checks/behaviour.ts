@@ -239,7 +239,7 @@ async function check(name: BrowserName): Promise<void> {
     expect(
       "with an excepted request",
       await reloadTab(tab, `${testPage}?extra=${extra}`),
-      "1 excepted loaded, 10 ad blocked, 10 ordinary loaded",
+      "1 extra loaded, 10 ad blocked, 10 ordinary loaded",
     );
     await show("popup leaves the exception out", tab, ads("10"));
     await reloadTab(tab, testPage);
