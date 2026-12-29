@@ -23,6 +23,13 @@ const paths = {
       <path d="M6.8 6.3a8 8 0 1 0 10.4 0" />
     </>
   ),
+  paused: <path d="M9 5.5v13M15 5.5v13" strokeWidth="2.6" />,
+  siteOff: (
+    <>
+      <path d="M6 3h8l4 4v14H6zM14 3v4h4" />
+      <path d="m3.5 3.5 17 17" />
+    </>
+  ),
   problem: (
     <>
       <path d="M12 3.2 1.9 20.6h20.2z" />

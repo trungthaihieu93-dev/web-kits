@@ -1,18 +1,32 @@
 // What the popup shows. The first state that applies wins.
 import {
   type Api,
+  hasAccess,
   isBlocking,
+  isPaused,
   readSettings,
   reconcile,
   ruleset,
   type Settings,
   shouldBlock,
 } from "./settings.ts";
+import { covering, pageOf, ruleCovers } from "./site.ts";
 
 export type Status =
   | { kind: "cannotRun"; settings: Settings }
-  | { kind: "problem"; fault: "notBlocking" | "stillBlocking" | "unknown" }
+  | {
+      kind: "problem";
+      fault: "notBlocking" | "stillBlocking" | "notApplied" | "unknown";
+    }
+  | { kind: "problem"; fault: "noAccess"; site: string }
   | { kind: "off" }
+  /** `ads` is the ads switch: off, nothing is blocked after the pause either. */
+  | { kind: "paused"; until: number; ads: boolean }
+  /**
+   * `site` is the widest name that leaves the page alone, `covering` all of
+   * them. `ads` is the ads switch: off, no other site is blocked either.
+   */
+  | { kind: "siteOff"; site: string; covering: string[]; ads: boolean }
   | { kind: "adsOff"; site: string }
   /** `ads` is undefined when the browser does not give the count. */
   | { kind: "on"; site: string; ads: number | undefined };
@@ -29,20 +43,27 @@ export function countBlocked(
   ).length;
 }
 
-const stores = [
-  /^chromewebstore\.google\.com\//,
-  /^chrome\.google\.com\/webstore(\/|$)/,
-  /^microsoftedge\.microsoft\.com\/addons(\/|$)/,
-];
-
-/** The name of the site of a page the extension can run on. */
-export function siteOf(address: string | undefined): string | undefined {
-  if (!address || !URL.canParse(address)) return undefined;
-  const { protocol, hostname, pathname } = new URL(address);
-  if (protocol !== "http:" && protocol !== "https:") return undefined;
-  return stores.some((store) => store.test(`${hostname}${pathname}`))
-    ? undefined
-    : hostname;
+/**
+ * What the browser does on the pages of a host that differs from the choice.
+ */
+async function fault(
+  api: Api,
+  settings: Settings,
+  host: string,
+): Promise<"notBlocking" | "stillBlocking" | "notApplied" | undefined> {
+  const blocking = await isBlocking(api);
+  if (blocking !== shouldBlock(settings)) {
+    return blocking ? "stillBlocking" : "notBlocking";
+  }
+  if (!blocking) return undefined;
+  const leftAlone = ruleCovers(
+    await api.declarativeNetRequest.getDynamicRules(),
+    host,
+  );
+  if (leftAlone === covering(settings.offSites, host).length > 0) {
+    return undefined;
+  }
+  return leftAlone ? "notApplied" : "stillBlocking";
 }
 
 export async function readStatus(
@@ -52,25 +73,35 @@ export async function readStatus(
   // A failure shows below as a difference between the choice and the browser.
   await reconcile(api).catch(console.error);
   let settings: Settings;
-  let blocking: boolean;
   let tab: { id?: number | undefined; url?: string | undefined } | undefined;
+  let page: ReturnType<typeof pageOf>;
   try {
     settings = await readSettings(api);
-    blocking = await isBlocking(api);
     [tab] = await api.tabs.query({ active: true, currentWindow: true });
+    page = pageOf(tab?.url);
+    if (!page) return { kind: "cannotRun", settings };
+    const found = await fault(api, settings, page.host);
+    if (found) return { kind: "problem", fault: found };
+    if (!(await hasAccess(api, page.origin))) {
+      return { kind: "problem", fault: "noAccess", site: page.site };
+    }
   } catch (error) {
     console.error(error);
     return { kind: "problem", fault: "unknown" };
   }
-  const site = siteOf(tab?.url);
-  if (site === undefined) return { kind: "cannotRun", settings };
-  if (blocking !== shouldBlock(settings)) {
+  const { site, host } = page;
+  if (!settings.enabled) return { kind: "off" };
+  if (isPaused(settings)) {
     return {
-      kind: "problem",
-      fault: blocking ? "stillBlocking" : "notBlocking",
+      kind: "paused",
+      until: settings.pausedUntil,
+      ads: settings.ads,
     };
   }
-  if (!settings.enabled) return { kind: "off" };
+  const off = covering(settings.offSites, host);
+  if (off[0] !== undefined) {
+    return { kind: "siteOff", site: off[0], covering: off, ads: settings.ads };
+  }
   if (!settings.ads) return { kind: "adsOff", site };
   let ads: number | undefined;
   try {

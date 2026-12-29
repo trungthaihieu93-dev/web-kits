@@ -9,7 +9,14 @@ import {
   SwitchRow,
 } from "@web-kits/ui";
 import type { RefObject } from "react";
-import type { Settings } from "../../extension/settings.ts";
+import {
+  isPaused,
+  type Patch,
+  pauseMinutes,
+  pauseNow,
+  resumeNow,
+  turnSite,
+} from "../../extension/settings.ts";
 import type { Status } from "../../extension/status.ts";
 import type messages from "../../public/_locales/en/messages.json";
 import { StatusIcon } from "./icons.tsx";
@@ -27,8 +34,12 @@ export type PopupProps = {
   slow: boolean;
   saveFailed: boolean;
   reload: boolean;
-  onChange: (patch: Partial<Settings>) => void;
+  /** The browser refused to open the page of the extension. */
+  detailsFailed?: boolean;
+  onChange: (patch: Patch) => void;
   onReload: () => void;
+  /** Absent where the browser's page of the extension cannot be opened. */
+  onDetails?: (() => void) | undefined;
   titleRef?: RefObject<HTMLHeadingElement | null>;
 };
 
@@ -38,7 +49,13 @@ function onDetail(t: Text, ads: number | undefined): string {
   return ads === 1 ? t("onOne") : t("onMany", ads.toLocaleString("en-US"));
 }
 
-function card({ t, status, onChange }: PopupProps) {
+const clock = (time: number) =>
+  new Date(time).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+function card({ t, status, onChange, onDetails }: PopupProps) {
   switch (status?.kind) {
     case undefined:
       return { icon: "wait", title: t("checking") } as const;
@@ -49,9 +66,23 @@ function card({ t, status, onChange }: PopupProps) {
         lines: [t("cannotRunDetail")],
       } as const;
     case "problem": {
+      if (status.fault === "noAccess") {
+        return {
+          icon: "problem",
+          tone: "bad",
+          title: t("noAccessTitle", status.site),
+          lines: [t("noAccessDetail")],
+          ...(onDetails && {
+            action: (
+              <ActionButton label={t("openDetails")} onClick={onDetails} />
+            ),
+          }),
+        } as const;
+      }
       const [title, detail] = {
         notBlocking: ["notBlockingTitle", "notBlockingDetail"],
         stillBlocking: ["stillBlockingTitle", "stillBlockingDetail"],
+        notApplied: ["notBlockingTitle", "stillBlockingDetail"],
         unknown: ["unknownTitle", "unknownDetail"],
       }[status.fault] as [keyof typeof messages, keyof typeof messages];
       return {
@@ -71,6 +102,32 @@ function card({ t, status, onChange }: PopupProps) {
             label={t("turnOn")}
             isPrimary
             onClick={() => onChange({ enabled: true })}
+          />
+        ),
+      } as const;
+    case "paused":
+      return {
+        icon: "paused",
+        title: t("pausedTitle", clock(status.until)),
+        lines: [t(status.ads ? "pausedDetail" : "pausedAdsOffDetail")],
+        action: (
+          <ActionButton
+            label={t("resume")}
+            isPrimary
+            onClick={() => onChange(resumeNow)}
+          />
+        ),
+      } as const;
+    case "siteOff":
+      return {
+        icon: "siteOff",
+        title: t("siteOffTitle", status.site),
+        lines: [t(status.ads ? "siteOffDetail" : "siteOffAdsOffDetail")],
+        action: (
+          <ActionButton
+            label={t("turnSiteOn")}
+            isPrimary
+            onClick={() => onChange(turnSite(status.covering, true))}
           />
         ),
       } as const;
@@ -95,10 +152,20 @@ export function Popup(props: PopupProps) {
   const { t, status, slow, saveFailed, reload, onChange } = props;
   if (!status && !slow) return <Screen title={t("extName")} />;
   const { icon, lines, ...shown } = card(props);
+  const onPage = status?.kind === "on" || status?.kind === "adsOff";
+  // Where a page cannot be run on, the pause stands in place of the switch.
+  const pausedElsewhere =
+    status?.kind === "cannotRun" &&
+    status.settings.enabled &&
+    isPaused(status.settings)
+      ? status.settings.pausedUntil
+      : undefined;
   const master =
     status?.kind === "cannotRun"
-      ? status.settings.enabled
-      : status?.kind === "on" || status?.kind === "adsOff"
+      ? pausedElsewhere === undefined
+        ? status.settings.enabled
+        : undefined
+      : onPage || status?.kind === "siteOff"
         ? true
         : undefined;
   return (
@@ -114,6 +181,11 @@ export function Popup(props: PopupProps) {
           {t("saveFailedDetail")}
         </Note>
       )}
+      {props.detailsFailed && (
+        <Note tone="error" title={t("openDetailsFailed")}>
+          {t("openDetailsFailedDetail")}
+        </Note>
+      )}
       {reload && status && status.kind !== "cannotRun" && (
         <Note title={t("reloadTitle")}>
           {t("reloadDetail")}
@@ -121,11 +193,27 @@ export function Popup(props: PopupProps) {
         </Note>
       )}
       {(status?.kind === "on" || status?.kind === "adsOff") && (
-        <SwitchRow
-          label={t("adsSwitch")}
-          value={status.kind === "on"}
-          onChange={(ads) => onChange({ ads })}
-        />
+        <>
+          <SwitchRow
+            label={t("siteSwitch", status.site)}
+            value
+            onChange={(on) => onChange(turnSite(status.site, on))}
+          />
+          <SwitchRow
+            label={t("adsSwitch")}
+            value={status.kind === "on"}
+            onChange={(ads) => onChange({ ads })}
+          />
+        </>
+      )}
+      {pausedElsewhere !== undefined && (
+        <Section title={t("allSites")}>
+          <p>{t("pausedTitle", clock(pausedElsewhere))}</p>
+          <ActionButton
+            label={t("resume")}
+            onClick={() => onChange(resumeNow)}
+          />
+        </Section>
       )}
       {master !== undefined && (
         <Section title={t("allSites")}>
@@ -134,6 +222,12 @@ export function Popup(props: PopupProps) {
             value={master}
             onChange={(enabled) => onChange({ enabled })}
           />
+          {status?.kind !== "cannotRun" && (
+            <ActionButton
+              label={t("pauseButton", String(pauseMinutes))}
+              onClick={() => onChange(pauseNow())}
+            />
+          )}
         </Section>
       )}
     </Screen>
