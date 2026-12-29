@@ -4,10 +4,10 @@ One slice for each pull request. The criteria are the scenarios named "Criterion
 
 - [x] 1. Lists to rules: pinned lists, conversion, joining, budget check, skipped-rule report, license notices (criteria 1)
 - [x] 2. Block ads: rules in the extension, master and ads switches, count (criteria 2, 11)
-- [ ] 3. Site switch, pause and all popup states (criteria 6, 7, 8)
+- [x] 3. Site switch, pause and all popup states (criteria 6, 7, 8)
 - [ ] 4. Hide ad boxes (criteria 3, 12)
-- [ ] 5. Pop-up guard with its test pages, pop-ups switch, blocked list, "Open anyway" (criteria 4, 5)
-- [ ] 6. Settings page, first run and both languages (criteria 9, 10, 15)
+- [ ] 5. Pop-up guard with its test pages, pop-ups switch, blocked list, "Open anyway" (criteria 4, 5). Also the popup's states for a pop-up guard that failed, the part of criterion 6 that slice 3 could not bring about
+- [ ] 6. Settings page, first run and both languages (criteria 9, 10, 15). Also from criterion 6, "off and on again during a pause gives on", done from the settings page and shown on video
 - [ ] 7. Edge on Android: sideload guide, fixes, test run. Waits for a device and holds back no other slice (criteria 13)
 - [ ] 8. Weekly list update and the public-page run (criteria 14)
 
