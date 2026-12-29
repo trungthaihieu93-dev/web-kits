@@ -53,7 +53,7 @@ are kept.
 - Ads that a site serves as part of its own pages, such as ads in YouTube
   videos.
 - Trackers that show no ads.
-- 8 list rules that limit which scripts a few sites may run, because their
+- 8 list rules that limit what a few sites may load or run, because their
   matches would be counted as blocked ads. The build report names them.
 - The list rules the build skips: 15 redirects and 14 regular expressions that
   are too large for the browser.
@@ -62,3 +62,6 @@ are kept.
 - It does not notice when the browser limits its access to a site. If you set
   **Site access** of Shield to anything but **On all sites**, nothing may be
   blocked there while the popup says otherwise.
+- The browser lets the popup ask for the count 20 times in ten minutes. After
+  that the popup says the ads on the page could not be counted, while the icon
+  keeps its number.
