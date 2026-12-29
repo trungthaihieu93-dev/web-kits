@@ -5,7 +5,7 @@
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
-    "build": "node rules/build.ts && wxt build -b chrome --mv3 && wxt build -b edge --mv3",
+    "build": "node rules/build.ts && wxt build -b chrome --mv3 && wxt build -b edge --mv3 && node packaging/check-build.ts",
     "check:load": "node rules/load-check.ts",
     "typecheck": "wxt prepare && tsc -p tsconfig.json"
   },
