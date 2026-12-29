@@ -33,11 +33,16 @@ export function App() {
   async function onChange(patch: Partial<Settings>) {
     if (busy.current) return;
     busy.current = true;
+    // A reload already offered is still owed after a change that switches nothing.
+    const offered = outcome.reload;
     setOutcome({ saveFailed: false, reload: false });
-    const saved = await change(browser, patch);
+    const made = await change(browser, patch);
     const next = await readStatus(browser, notBlock);
     changed.current = true;
-    setOutcome({ saveFailed: !saved, reload: saved });
+    setOutcome({
+      saveFailed: made === "failed",
+      reload: made === "switched" || (made === "same" && offered),
+    });
     setStatus(next);
     busy.current = false;
   }

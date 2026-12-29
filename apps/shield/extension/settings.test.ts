@@ -43,11 +43,24 @@ it("shows no number when the rules cannot be turned on", async () => {
 
 it("keeps the ads choice through off and on again", async () => {
   const { api, state } = fakeApi();
-  expect(await change(api, { ads: false })).toBe(true);
-  expect(await change(api, { enabled: false })).toBe(true);
-  expect(await change(api, { enabled: true })).toBe(true);
+  expect(await change(api, { ads: false })).toBe("switched");
+  expect(await change(api, { enabled: false })).toBe("same");
+  expect(await change(api, { enabled: true })).toBe("same");
   expect(state.stored).toEqual({ ads: false, enabled: true });
   expect(state.enabled).toBe(false);
+});
+
+// A page is worth reloading only when blocking itself was turned on or off.
+it.each([
+  [{}, { enabled: false }, "switched"],
+  [{}, { ads: false }, "switched"],
+  [{ enabled: false }, { enabled: true }, "switched"],
+  [{ ads: false }, { ads: true }, "switched"],
+  [{ ads: false }, { enabled: false }, "same"],
+  [{ ads: false, enabled: false }, { enabled: true }, "same"],
+])("from %o, the change %o leaves blocking %s", async (stored, patch, told) => {
+  const { api } = fakeApi({ stored });
+  expect(await change(api, patch)).toBe(told);
 });
 
 describe("a change the browser rejects", () => {
@@ -60,7 +73,7 @@ describe("a change the browser rejects", () => {
   ])("keeps the earlier choice when %s fails", async (fault) => {
     const { api, state } = fakeApi();
     state.faults.add(fault);
-    expect(await change(api, { ads: false })).toBe(false);
+    expect(await change(api, { ads: false })).toBe("failed");
     expect(state.stored).toEqual({});
     expect(state.enabled).toBe(true);
   });
