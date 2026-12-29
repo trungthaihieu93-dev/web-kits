@@ -39,7 +39,7 @@ lists are in the repository.
 ## Use it
 
 Pin Shield from the extensions button of the toolbar. The number on its icon is
-the ads blocked on the page, and a click shows the same number with these
+the ad requests blocked on the page, and a click shows the same number with these
 controls:
 
 - **Block on** a site. A site is its registrable domain with its subdomains, so

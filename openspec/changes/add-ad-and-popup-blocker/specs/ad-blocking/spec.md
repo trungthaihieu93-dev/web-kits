@@ -16,7 +16,7 @@ With the extension on for the site and ads enabled, the extension SHALL stop lis
 #### Scenario: Criterion 2
 
 - **WHEN** On, test page with 10 listed ad requests and 10 ordinary ones
-- **THEN** it passes if: 10 ad requests blocked, 10 ordinary ones load, popup says 10 ads; with 2 pop-ups blocked as well (from slice 5 on), the icon says 12
+- **THEN** it passes if: 10 ad requests blocked, 10 ordinary ones load, popup says 10 ad requests; with 2 pop-ups blocked as well (from slice 5 on), the icon says 12
 - **Proof:** Video
 
 ### Requirement: Empty ad boxes are hidden
