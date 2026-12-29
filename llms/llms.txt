@@ -9,4 +9,5 @@
 - [Getting started](getting-started.md): Requirements, commands, loading the extension and reading the docs
 - [Layout](layout.md): What each folder of the repository holds
 - [Licenses](licenses.md): The line between the MIT packages and the GPL-3.0 extension
+- [Try Shield](try-shield.md): Build the extension, load it in Chrome or Edge, and what it does not block yet
 - [Working with agents](working-with-agents.md): Where coding agents find the rules, skills and specs

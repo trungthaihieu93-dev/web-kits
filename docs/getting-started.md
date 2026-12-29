@@ -36,12 +36,7 @@ Use `bun run test`, not `bun test`: the tests run on Vitest.
 
 ## Try the extension
 
-1. Run `bun run build`. It writes `apps/shield/.output/chrome-mv3` and
-   `apps/shield/.output/edge-mv3`. The extension blocks nothing yet: the
-   rules it will use are built next to these folders and are not part of them.
-2. Open `chrome://extensions` in Chrome, or `edge://extensions` in Edge, and
-   turn on developer mode.
-3. Choose **Load unpacked** and select the folder for that browser.
+See Try Shield: it builds the extension and loads it in Chrome or Edge.
 
 The texts of the extension are in
 `apps/shield/public/_locales/en/messages.json`. English is the only language so
@@ -53,7 +48,8 @@ far.
 into one declarativeNetRequest ruleset in `apps/shield/.output/shield-rules`. It
 prints how many list rules were converted, joined, kept for the pop-up guard or
 skipped, with the types. A build that passes writes the same to `report.txt`
-there, and names each skipped rule in `skipped-rules.txt`.
+there, and names each skipped rule in `skipped-rules.txt`. The ruleset goes into
+both builds of the extension.
 
 The build fails when a list is not the pinned one, or when the ruleset is empty
 or holds more than 20,000 static or 1,000 regular expression rules.
@@ -70,6 +66,30 @@ bun run --cwd apps/shield check:load
 Add `--browser chrome` or `--browser edge` for one of them. With `--plant`
 it puts a rule the browsers cannot take into a copy of the ruleset, and has to
 fail. CI does not run this check.
+
+## What a build of the extension checks
+
+The build fails when a Chrome or Edge folder asks for other permissions than the
+table of the privacy-and-permissions spec, holds another ruleset than the one
+just built, or lacks `LICENSE` or `THIRD_PARTY_NOTICES.txt`. The notices hold
+the filter lists and every package the bundler put in the build. A package with
+no license file fails the build until its text is added in
+`apps/shield/packaging/licenses`.
+
+## Check the extension in the browsers
+
+After a build, with Chrome and Edge installed:
+
+```sh
+bun run --cwd apps/shield check:browser
+```
+
+It runs the built extension against a server on your computer, each browser
+with a new profile and no window. It checks what is blocked, the number in the
+popup and on the icon, the switches, an extension update, and that no variant
+of the popup cuts text off, light or dark. In Chrome it cannot check a browser
+restart, because Chrome removes an extension loaded this way. CI does not run
+it.
 
 ## Change these docs
 

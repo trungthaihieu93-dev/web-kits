@@ -36,8 +36,23 @@ Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
   slice 5, with their exceptions and any `$all` rule. A pop-up rule that also
   names a request type, such as `$document,popup`, becomes a request rule too;
   8 lines do. A rule that `$badfilter` cancels reaches neither.
-- **The ruleset is built, not yet shipped.** Slice 2 puts it into the
-  extension, with its permissions and notices.
+- **The ruleset ships in both builds,** with `LICENSE` and the notices, and
+  the build checks its permissions.
+
+## Blocking ads
+
+Decided while building slice 2, and tried on Chrome and Edge 159:
+
+- **The stored choice is the truth.** The browser keeps enabled rulesets across
+  restarts and drops them on an extension update, so the worker applies the
+  choice when it starts.
+- **The number on the icon is the browser's own count**, with no permission
+  beyond the table. The popup reads the matches of the page and leaves out every
+  rule that does not block.
+- **Notices are written from the modules in the build,** so a new dependency
+  cannot be left out.
+- **Waiting for slice 3:** the registrable domain as the site name (the host
+  name is shown), and the state for limited site access.
 
 ## Risks
 

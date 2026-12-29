@@ -8,8 +8,8 @@ and OpenCode read it directly. Keep it under 32 KiB.
 
 web-kits holds toolkits and browser extensions for daily web browsing, as Bun
 workspaces built with Turbo, Vite and TypeScript. The first app is Shield, a
-browser extension that will block ads and pop-ups. It is an early shell: it
-builds for Chrome and Edge and opens its popup, and blocks nothing yet.
+browser extension for Chrome and Edge that blocks listed ads. It cannot block
+pop-ups yet.
 
 ## Map
 
