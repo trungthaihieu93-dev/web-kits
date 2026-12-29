@@ -23,6 +23,7 @@ it("counts the blocked ads of the page and nothing else", async () => {
     kind: "on",
     site: "example.com",
     ads: 2,
+    load: "unknown",
   });
   expect(state.askedTabs).toEqual([{ tabId: 7 }]);
 });
@@ -46,10 +47,12 @@ it("does not count every tab when the page has no tab id", async () => {
 it("says off, then which part is off", async () => {
   expect(await status({ stored: { enabled: false, ads: false } })).toEqual({
     kind: "off",
+    load: "unknown",
   });
   expect(await status({ stored: { ads: false } })).toEqual({
     kind: "adsOff",
     site: "example.com",
+    load: "unknown",
   });
 });
 
@@ -208,6 +211,7 @@ it("says when the pause ends", async () => {
     kind: "paused",
     until: pausedUntil,
     ads: true,
+    load: "unknown",
   });
 });
 
@@ -223,6 +227,7 @@ it("is off for a site on each of its hosts and nowhere else", async () => {
     site: "example.com",
     covering: ["example.com"],
     ads: true,
+    load: "unknown",
   });
   expect(
     await status({ stored: off, url: "https://other.example.org/" }),
@@ -284,3 +289,20 @@ describe("a site rule that is not what was chosen", () => {
     });
   });
 });
+
+it.each<[string, Record<string, unknown>]>([
+  ["on", {}],
+  ["adsOff", { ads: false }],
+  ["off", { enabled: false }],
+  ["paused", { pausedUntil: Number.MAX_SAFE_INTEGER }],
+  ["siteOff", off],
+])(
+  "says of a page that is %s whether it was loaded so",
+  async (kind, stored) => {
+    // Loaded while everything was blocked, before anything was chosen.
+    const history = [{ at: 1, blocking: true, offSites: [] }];
+    expect(
+      await status({ stored, session: { history }, loadedAt: 2 }),
+    ).toMatchObject({ kind, load: kind === "on" ? "current" : "stale" });
+  },
+);

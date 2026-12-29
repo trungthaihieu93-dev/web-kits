@@ -1,4 +1,5 @@
 // What the popup shows. The first state that applies wins.
+import { type PageLoad, pageLoad } from "./page-load.ts";
 import {
   type Api,
   hasAccess,
@@ -19,17 +20,23 @@ export type Status =
       fault: "notBlocking" | "stillBlocking" | "notApplied" | "unknown";
     }
   | { kind: "problem"; fault: "noAccess"; site: string }
-  | { kind: "off" }
+  | { kind: "off"; load: PageLoad }
   /** `ads` is the ads switch: off, nothing is blocked after the pause either. */
-  | { kind: "paused"; until: number; ads: boolean }
+  | { kind: "paused"; until: number; ads: boolean; load: PageLoad }
   /**
    * `site` is the widest name that leaves the page alone, `covering` all of
    * them. `ads` is the ads switch: off, no other site is blocked either.
    */
-  | { kind: "siteOff"; site: string; covering: string[]; ads: boolean }
-  | { kind: "adsOff"; site: string }
+  | {
+      kind: "siteOff";
+      site: string;
+      covering: string[];
+      ads: boolean;
+      load: PageLoad;
+    }
+  | { kind: "adsOff"; site: string; load: PageLoad }
   /** `ads` is undefined when the browser does not give the count. */
-  | { kind: "on"; site: string; ads: number | undefined };
+  | { kind: "on"; site: string; ads: number | undefined; load: PageLoad };
 
 export type Match = { rule: { ruleId: number; rulesetId: string } };
 
@@ -90,19 +97,27 @@ export async function readStatus(
     return { kind: "problem", fault: "unknown" };
   }
   const { site, host } = page;
-  if (!settings.enabled) return { kind: "off" };
+  const load = await pageLoad(api, tab?.id, host);
+  if (!settings.enabled) return { kind: "off", load };
   if (isPaused(settings)) {
     return {
       kind: "paused",
       until: settings.pausedUntil,
       ads: settings.ads,
+      load,
     };
   }
   const off = covering(settings.offSites, host);
   if (off[0] !== undefined) {
-    return { kind: "siteOff", site: off[0], covering: off, ads: settings.ads };
+    return {
+      kind: "siteOff",
+      site: off[0],
+      covering: off,
+      ads: settings.ads,
+      load,
+    };
   }
-  if (!settings.ads) return { kind: "adsOff", site };
+  if (!settings.ads) return { kind: "adsOff", site, load };
   let ads: number | undefined;
   try {
     const { rulesMatchedInfo } =
@@ -116,5 +131,5 @@ export async function readStatus(
   } catch (error) {
     console.error(error);
   }
-  return { kind: "on", site, ads };
+  return { kind: "on", site, ads, load };
 }

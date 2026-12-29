@@ -48,7 +48,13 @@ controls:
 - **Pause for 30 minutes**. Blocking stops on every site and starts again by
   itself, also after the browser was closed in between.
 
-After a change, reload the page to see the difference. Sites that are off stay
+A change shows on a page once it is loaded again. Until then the popup offers
+**Reload page**, also when you open it again, and it goes when you switch the
+choice back. It offers the same for a page that was open before you installed
+Shield. It cannot always tell: after a restart of the browser or of Shield, or
+after you turned Shield off and on in the list of extensions, it may offer no
+reload for an older page, or offer a reload the page does not need.
+Shield never reloads a page by itself. Sites that are off stay
 off until you open one and choose **Turn on for this site**. Where a site that
 is off covers a name of its own, such as `app.localhost` under `localhost`,
 the popup there names the wider site, and turning it on turns that one on.

@@ -3,6 +3,7 @@
 // updates, and drops alarms and session rules, so the stored choice is the
 // truth and the browser is brought to it.
 import type { browser } from "wxt/browser";
+import { recordInForce } from "./page-load.ts";
 import { covering, pageOf, sameSites, siteRules } from "./site.ts";
 
 export const ruleset = "ads";
@@ -35,7 +36,11 @@ export type Api = {
     | "getSessionRules"
     | "updateSessionRules"
   >;
-  storage: { local: Pick<(typeof browser)["storage"]["local"], "get" | "set"> };
+  storage: {
+    local: Pick<(typeof browser)["storage"]["local"], "get" | "set">;
+    session: Pick<(typeof browser)["storage"]["session"], "get" | "set">;
+  };
+  scripting: Pick<(typeof browser)["scripting"], "executeScript">;
   tabs: Pick<(typeof browser)["tabs"], "query" | "reload" | "create">;
   action: Pick<(typeof browser)["action"], "setBadgeText">;
   alarms: Pick<(typeof browser)["alarms"], "get" | "create" | "clear">;
@@ -143,7 +148,13 @@ async function applyBadges(api: Api, settings: Settings): Promise<void> {
 
 // The number on the icon is the browser's own count, so it is shown only while
 // the rules are wanted and in force.
-async function apply(api: Api, settings: Settings): Promise<void> {
+// `pauseEnd` is given only where a pause can have run out unnoticed, not for a
+// change the user makes: the record must not take that for the end of a pause.
+async function apply(
+  api: Api,
+  settings: Settings,
+  pauseEnd = 0,
+): Promise<void> {
   const wanted = shouldBlock(settings);
   try {
     // Before the rules of the lists go on, so a site that is off stays off.
@@ -155,6 +166,10 @@ async function apply(api: Api, settings: Settings): Promise<void> {
           : { disableRulesetIds: [ruleset] },
       );
     }
+    // Without the record the popup knows less, and the choice still applies.
+    await recordInForce(api, wanted, settings.offSites, pauseEnd).catch(
+      console.error,
+    );
     await applyAlarm(api, settings);
   } finally {
     await api.declarativeNetRequest.setExtensionActionOptions({
@@ -170,7 +185,10 @@ const oneAtATime = <T>(task: () => Promise<T>): Promise<T> =>
 
 /** Brings the browser to the stored choice. */
 export function reconcile(api: Api): Promise<void> {
-  return oneAtATime(async () => apply(api, await readSettings(api)));
+  return oneAtATime(async () => {
+    const settings = await readSettings(api);
+    await apply(api, settings, settings.pausedUntil);
+  });
 }
 
 export type Patch =

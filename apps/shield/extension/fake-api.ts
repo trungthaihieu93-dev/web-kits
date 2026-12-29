@@ -16,6 +16,9 @@ export type Fault =
   | "set"
   | "query"
   | "setBadgeText"
+  | "getSession"
+  | "setSession"
+  | "executeScript"
   | "getAlarm"
   | "createAlarm"
   | "clearAlarm"
@@ -32,6 +35,8 @@ export function fakeApi({
   matches = [],
   otherTabs = [],
   access = () => true,
+  session = {},
+  loadedAt,
 }: {
   stored?: Record<string, unknown>;
   enabled?: boolean;
@@ -40,15 +45,19 @@ export function fakeApi({
   matches?: Match[];
   otherTabs?: { id: number; url?: string }[];
   access?: (origin: string) => boolean;
+  session?: Record<string, unknown>;
+  /** When the page of the tab was loaded; without it the page does not say. */
+  loadedAt?: number | "never";
 } = {}) {
   const state = {
     stored: { ...stored },
+    session: { ...session } as Record<string, unknown>,
     enabled,
     badge: undefined as boolean | undefined,
     /** The badge text a tab has of its own. */
     tabBadges: new Map<number, string>(),
     dynamic: [] as Rule[],
-    session: [] as Rule[],
+    sessionRules: [] as Rule[],
     alarm: undefined as number | undefined,
     askedTabs: [] as unknown[],
     ruleWrites: 0,
@@ -97,10 +106,10 @@ export function fakeApi({
         call("updateDynamicRules", () => {
           state.dynamic = updated(state.dynamic, update);
         }),
-      getSessionRules: () => call("getSessionRules", () => state.session),
+      getSessionRules: () => call("getSessionRules", () => state.sessionRules),
       updateSessionRules: (update: Update) =>
         call("updateSessionRules", () => {
-          state.session = updated(state.session, update);
+          state.sessionRules = updated(state.sessionRules, update);
         }),
     },
     storage: {
@@ -111,6 +120,19 @@ export function fakeApi({
             Object.assign(state.stored, patch);
           }),
       },
+      session: {
+        get: () => call("getSession", () => ({ ...state.session })),
+        set: (patch: Record<string, unknown>) =>
+          call("setSession", () => {
+            Object.assign(state.session, patch);
+          }),
+      },
+    },
+    scripting: {
+      executeScript: () =>
+        loadedAt === "never"
+          ? new Promise<never>(() => undefined)
+          : call("executeScript", () => [{ result: loadedAt }]),
     },
     tabs: { query: () => call("query", () => tabs) },
     action: {

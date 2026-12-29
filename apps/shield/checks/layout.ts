@@ -23,6 +23,10 @@ type Scene = {
   count?: number;
   hangs?: boolean;
   rejects?: string[];
+  /** When the page was loaded; without it the page does not say. */
+  loadedAt?: number;
+  /** What was in force before the popup opened, kept in memory. */
+  history?: object[];
 };
 
 /** Runs in the popup before its own code, in place of the browser. */
@@ -39,6 +43,7 @@ function standIn(scene: Scene): void {
       condition: { requestDomains: [site] },
     })),
     session: [] as object[],
+    memory: { history: scene.history } as Record<string, unknown>,
   };
   type Update = { addRules?: object[] };
   const call = <T>(name: string, answer: () => T): Promise<T> => {
@@ -86,6 +91,15 @@ function standIn(scene: Scene): void {
       set: (patch: object) =>
         call("set", () => Object.assign(state.stored, patch)),
     },
+    session: {
+      get: () => call("getSession", () => ({ ...state.memory })),
+      set: (patch: object) =>
+        call("setSession", () => Object.assign(state.memory, patch)),
+    },
+  });
+  put(api.scripting as object, {
+    executeScript: () =>
+      call("executeScript", () => [{ result: scene.loadedAt }]),
   });
   put(api.tabs as object, {
     query: async () => [
@@ -136,11 +150,40 @@ type Variant = {
   press?: string[];
 };
 
+// Ads have been blocked since the start of the record, or were not.
+const blocked = [{ at: 1, blocking: true, offSites: [] }];
+const unblocked = [{ at: 1, blocking: false, offSites: [] }];
+const current = { history: blocked, loadedAt: 2 };
+// Open before installation, and ads are blocked now.
+const early = { stored: { installedAt: 3 }, history: blocked, loadedAt: 2 };
+
 const variants: Variant[] = [
   { name: "checking", scene: { hangs: true }, title: "Checking this page…" },
   { name: "on", scene: { count: 10 }, title: "Blocking ads only" },
   { name: "on-one", scene: { count: 1 }, title: "Blocking ads only" },
-  { name: "on-zero", scene: {}, title: "Blocking ads only" },
+  { name: "on-zero", scene: current, title: "Blocking ads only" },
+  { name: "on-zero-unknown", scene: {}, title: "Blocking ads only" },
+  { name: "open-before-install", scene: early, title: "Blocking ads only" },
+  {
+    name: "open-before-install-counted",
+    scene: { ...early, count: 3, url: longSite },
+    title: "Blocking ads only",
+  },
+  {
+    name: "loaded-with-ads-off",
+    scene: { history: unblocked, loadedAt: 2 },
+    title: "Blocking ads only",
+  },
+  {
+    name: "off-stale",
+    scene: {
+      stored: { enabled: false },
+      blocking: false,
+      history: blocked,
+      loadedAt: 2,
+    },
+    title: "Off everywhere",
+  },
   {
     name: "on-long",
     scene: { count: 9_999_999, url: longSite },
@@ -424,7 +467,12 @@ async function check(name: BrowserName, shots: string | undefined) {
     );
 
     // Every control by keyboard alone, one after the other in one popup.
-    const page = await show(browser, address, { count: 2 }, "light");
+    const page = await show(
+      browser,
+      address,
+      { count: 2, ...current },
+      "light",
+    );
     const key = async (name: "Tab" | "Enter" | " ") => {
       const code = { Tab: 9, Enter: 13, " ": 32 }[name];
       for (const type of ["keyDown", "keyUp"]) {
@@ -499,6 +547,12 @@ async function check(name: BrowserName, shots: string | undefined) {
     await step("Shield on everywhere", "Off everywhere");
     await step("Turn on everywhere", "Off on example.com");
     await step("Turn on for this site", "Blocking ads only");
+    // Back under the choice the page was loaded with, so nothing is owed.
+    expect(
+      "no reload once switched back",
+      !(await textOf(page)).includes("Reload page"),
+    );
+    await step("Block ads", "Nothing is being blocked");
     await press(page, "Reload page");
     await pause(200);
     const after = await page.evaluate<{ reloaded: number; closed: number }>(
@@ -563,9 +617,29 @@ async function check(name: BrowserName, shots: string | undefined) {
     );
     console.log("  a pause that ends with the popup open: Blocking ads only");
 
+    // Where the page does not say when it was loaded, the offer follows the
+    // changes made in the popup, and goes when the choice is switched back.
+    const unsure = await show(browser, address, {}, "light");
+    await until("on", () => title(unsure), Boolean);
+    for (const [then, offered] of [
+      ["Nothing is being blocked", true],
+      ["Blocking ads only", false],
+    ] as const) {
+      await press(unsure, "Block ads");
+      await until(
+        then,
+        () => title(unsure),
+        (t) => t === then,
+      );
+      expect(
+        `unknown load time, ${then}: offer ${offered}`,
+        (await textOf(unsure)).includes("Reload page") === offered,
+      );
+    }
+
     // A click of the mouse on a switch that stays leaves the focus on it, and
     // the title that takes it from a control that is gone has no box.
-    const clicked = await show(browser, address, {}, "dark");
+    const clicked = await show(browser, address, current, "dark");
     await until("on", () => title(clicked), Boolean);
     const click = async (label: string) => {
       const { x, y } = await clicked.evaluate<{ x: number; y: number }>(
