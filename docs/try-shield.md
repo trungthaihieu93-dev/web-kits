@@ -39,13 +39,34 @@ lists are in the repository.
 ## Use it
 
 Pin Shield from the extensions button of the toolbar. The number on its icon is
-the ads blocked on the page, and a click shows the same number with two
-switches: **Block ads** and **Shield on everywhere**. After a switch, reload the
-page to see the difference.
+the ads blocked on the page, and a click shows the same number with these
+controls:
+
+- **Block on** a site. A site is its registrable domain with its subdomains, so
+  turning off `a.example.com.vn` also turns off `b.example.com.vn` and leaves
+  `other.com.vn` blocked. An IP address or `localhost` is a site of its own.
+- **Block ads**.
+- **Shield on everywhere**.
+- **Pause for 30 minutes**. Blocking stops on every site and starts again by
+  itself, also after the browser was closed in between.
+
+After a change, reload the page to see the difference. Sites that are off stay
+off until you open one and choose **Turn on for this site**. Where a site that
+is off covers a name of its own, such as `app.localhost` under `localhost`,
+the popup there names the wider site, and turning it on turns that one on.
 
 The browser loads the extension from the folder, so keep the folder. After a new
-build, press the reload button of Shield on the extensions page. Your switches
-are kept.
+build, press the reload button of Shield on the extensions page. Your switches,
+your sites and a pause are kept.
+
+## If the browser limits Shield
+
+If you set **Site access** of Shield to anything but **On all sites**, the popup
+says on the sites it may not reach that it is limited there, and how to change
+that. With **On click**, the browser may answer your first click on
+the icon itself and ask you to reload the page. After that reload Shield can
+block on that tab for as long as you stay on the site, and the popup still says
+that the browser limits it.
 
 ## What it does not block or do yet
 
@@ -59,11 +80,8 @@ are kept.
   matches would be counted as blocked ads. The build report names them.
 - The list rules the build skips: 15 redirects and 14 regular expressions that
   are too large for the browser.
-- There is no switch for one site, no pause, no settings page and no
-  Vietnamese.
-- It does not notice when the browser limits its access to a site. If you set
-  **Site access** of Shield to anything but **On all sites**, nothing may be
-  blocked there while the popup says otherwise.
+- There is no settings page, so there is no list of the sites you turned off,
+  and no Vietnamese.
 - The browser lets the popup ask for the count 20 times in ten minutes. After
   that the popup says the ads on the page could not be counted, while the icon
   keeps its number.

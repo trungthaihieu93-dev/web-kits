@@ -62,8 +62,47 @@ Decided while building slice 2, and tried on Chrome and Edge 159:
   which differs from the approved design. No cheap fix is known.
 - **A reload is offered only when blocking was turned on or off,** and an offer
   stays while the popup is open and no change fails.
-- **Waiting for slice 3:** the registrable domain as the site name (the host
-  name is shown), and the state for limited site access.
+
+## Site switch, pause and states
+
+Decided while building slice 3, and tried on Chrome and Edge 159:
+
+- **A site is named by the public suffix list** in `tldts`, private suffixes
+  included, so turning off one `github.io` page leaves the others blocked. A
+  host without a registrable domain is its own site; a name that others are
+  under, such as `com.vn` seen as a page, is off for that host only.
+- **A site that is off has two rules.** A dynamic `allowAllRequests` rule covers
+  its pages and everything in them, and the icon does not count it. It does not
+  cover the requests of the site's service worker, which belong to no tab, so a
+  session rule covers those. A name that others are under gets no session rule.
+- **A pause disables the ruleset** until the stored end, and an alarm brings it
+  back. The worker sets the alarm again after an update, and a pause that ended
+  while the browser was closed is over at the next start.
+- **The number is taken from tabs where nothing is to be blocked now.** The
+  browser keeps a page's count until the page is loaded again, so such a tab
+  gets an empty badge of its own, and loses it again afterwards.
+- **Limited access is asked for the page's host.** Blocking works on a page
+  when the extension has access to it, whatever its requests go to. On "On
+  click" the browser answers a first click itself, asks for a reload and then
+  lets the extension block on that tab, while `permissions.contains` still says
+  no. The popup therefore says ads "may not be blocked", not that nothing is.
+- **"Open extension details" is offered everywhere but Android,** where it was
+  not tried.
+- **Off for a site is decided as the rule matches.** A rule for a domain also
+  covers a name under it that the list counts as a site of its own, such as
+  `app.localhost` under `localhost`. The popup there says off and names the
+  wider site, and "Turn on" removes every site that covers the host.
+- **With the ads switch off,** "off for this site" and "paused" have their own
+  second sentence, which claims no blocking elsewhere or later.
+- **Texts that differ from the approved design,** accepted on the product side:
+  the limited access title is "Limited on {site}" and its sentence says ads
+  "may not be blocked"; a page Shield cannot run on says "Shield works only on
+  websites" first. Turning off during a pause stays without a popup control,
+  until the settings page of slice 6.
+- **Known limit: a site can be turned on again only from one of its pages,**
+  until the settings page of slice 6.
+- **Waiting for slice 5:** the problem states of the pop-up guard. **For slice
+  6:** the link to the settings page and the first-run sentences.
 
 ## Risks
 

@@ -84,10 +84,11 @@ bun run --cwd apps/shield check:browser
 
 It runs the built extension against a server on your computer, each browser
 with a new profile and no window. It checks what is blocked, the number in the
-popup and on the icon, the switches, an extension update, and that no variant
-of the popup cuts text off, light or dark. In Chrome it cannot check a browser
-restart, because Chrome removes an extension loaded this way. CI does not run
-it.
+popup and on the icon, the switches, the site switch, the pause, limited site
+access, an extension update, and that no variant of the popup cuts text off,
+light or dark. In Chrome it cannot check a browser restart, because Chrome
+removes an extension loaded this way. It takes a few minutes, one of them
+waiting for a pause to end. CI does not run it.
 
 ## Change these docs
 
