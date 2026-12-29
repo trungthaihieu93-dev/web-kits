@@ -1,6 +1,6 @@
 # Ad and pop-up blocker extension
 
-Status: proposed, 2026-12-27. Only a shell of the extension exists: it builds for Chrome and Edge, opens its popup and blocks nothing. Slices 1 to 6 and 8 can be built; slice 7 waits for an Android device. "Proposed" marks a choice made in this spec that nobody has confirmed. "Measured" marks a number from a test run on 2026-12-27.
+Status: proposed, 2026-12-27. The extension blocks listed ads in Chrome and Edge; it cannot block pop-ups yet. Slices 1 and 2 are built, slices 3 to 6 and 8 can be built, and slice 7 waits for an Android device. "Proposed" marks a choice made in this spec that nobody has confirmed. "Measured" marks a number from a test run on 2026-12-27.
 
 ## Why
 
