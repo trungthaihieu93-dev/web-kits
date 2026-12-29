@@ -13,7 +13,7 @@ The design was drawn as a clickable mockup of every state, built from the publis
 
 The alternative was to show all switches in the same place at all times and gray out those without effect. It is steadier to the eye, but in "Paused" it shows four switches that say "on" while nothing is blocked. It was not drawn.
 
-**Would follow the text and still be wrong:** a page where the lists failed to load shows "On, 0 ads blocked". It looks like the normal zero case, so a problem must be detected and must win over the count.
+**Would follow the text and still be wrong:** a page where the lists failed to load shows "On, 0 ad requests blocked". It looks like the normal zero case, so a problem must be detected and must win over the count.
 
 ## Popup states, usable as test cases
 
@@ -39,7 +39,7 @@ The first match from top to bottom wins, as in the spec. English texts are quote
 | P13, P14 | First opening after installation                        | Two sentences above the normal status. P14: the first opening is on a browser page                              | Got it                                                                                                                           |
 | P16      | On, but the count is not available                      | "On", and a sentence instead of a wrong 0                                                                       | All controls                                                                                                                     |
 | P17      | A change could not be stored                            | The switch goes back, "The change was not saved"                                                                | Try again                                                                                                                        |
-| P18      | Longest site name, 1,284 ads, 14 windows                | Names wrap, addresses are shortened, three windows and "Show all 14"                                            | All controls                                                                                                                     |
+| P18      | Longest site name, 1,284 ad requests, 14 windows        | Names wrap, addresses are shortened, three windows and "Show all 14"                                            | All controls                                                                                                                     |
 | P19      | State not known yet                                     | Nothing for 300 ms, then "Checking this page…". Never "On" before it is known                                   | Settings                                                                                                                         |
 
 - **Off or paused:** off has the power symbol, no time, and "until you turn it on again". Paused has the pause symbol, an end time, and "starts again by itself".
@@ -53,7 +53,7 @@ The number is ads and pop-ups blocked on this page added together. It always equ
 
 | Case                                                               | Number                 |
 | ------------------------------------------------------------------ | ---------------------- |
-| On, 10 ads and 2 pop-ups (P7)                                      | 12                     |
+| On, 10 ad requests and 2 pop-ups (P7)                              | 12                     |
 | Only one type enabled (P9, P10)                                    | The count of that type |
 | Zero blocked, or both types off (P8, P11)                          | None, not "0"          |
 | Count not available (P16)                                          | None                   |
@@ -140,7 +140,7 @@ The layout follows the Astryx template Settings Panels: a list of sections besid
 
 ## All texts
 
-`{…}` is filled in. In English, one is "1 ad" and "1 pop-up". Texts marked with * are heard by screen readers and not seen.
+`{…}` is filled in. In English, one is "1 ad request" and "1 pop-up". Texts marked with * are heard by screen readers and not seen.
 
 ### Popup: frame
 
@@ -154,11 +154,11 @@ The layout follows the Astryx template Settings Panels: a list of sections besid
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Đang kiểm tra trang này…                                                                                                                                                                                    | Checking this page…                                                                                                                                                   |
 | Đang bật                                                                                                                                                                                                    | On                                                                                                                                                                    |
-| Đã chặn {ads} quảng cáo và {pops} cửa sổ bật lên trên trang này.                                                                                                                                            | Blocked on this page: {ads} ads and {pops} pop-ups.                                                                                                                   |
+| Đã chặn {ads} lượt tải quảng cáo và {pops} cửa sổ bật lên trên trang này.                                                                                                                                   | Blocked on this page: {ads} ad requests and {pops} pop-ups.                                                                                                           |
 | Chưa chặn gì trên trang này. Nhiều trang không có quảng cáo, nên điều này là bình thường.                                                                                                                   | Nothing blocked on this page so far. Many pages have no ads, so this is normal.                                                                                       |
 | Vẫn đang chặn, nhưng không đếm được số quảng cáo trên trang này.                                                                                                                                            | Blocking works, but the ads on this page could not be counted.                                                                                                        |
 | Chỉ chặn quảng cáo                                                                                                                                                                                          | Blocking ads only                                                                                                                                                     |
-| Chặn cửa sổ bật lên đang tắt. Đã chặn {ads} quảng cáo trên trang này.                                                                                                                                       | Pop-up blocking is off. Blocked on this page: {ads} ads.                                                                                                              |
+| Chặn cửa sổ bật lên đang tắt. Đã chặn {ads} lượt tải quảng cáo trên trang này.                                                                                                                              | Pop-up blocking is off. Blocked on this page: {ads} ad requests.                                                                                                      |
 | Chỉ chặn cửa sổ bật lên                                                                                                                                                                                     | Blocking pop-ups only                                                                                                                                                 |
 | Chặn quảng cáo đang tắt. Đã chặn {pops} cửa sổ bật lên trên trang này.                                                                                                                                      | Ad blocking is off. Blocked on this page: {pops} pop-ups.                                                                                                             |
 | Không chặn gì cả                                                                                                                                                                                            | Nothing is being blocked                                                                                                                                              |

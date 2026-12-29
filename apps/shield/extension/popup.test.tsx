@@ -70,10 +70,10 @@ describe("before the browser has answered", () => {
 });
 
 it.each([
-  [10, "Blocked on this page: 10 ads."],
-  [1, "Blocked on this page: 1 ad."],
+  [10, "Blocked on this page: 10 ad requests."],
+  [1, "Blocked on this page: 1 ad request."],
   [0, "Nothing blocked on this page so far."],
-  [1284, "Blocked on this page: 1,284 ads."],
+  [1284, "Blocked on this page: 1,284 ad requests."],
   [undefined, "the ads on this page could not be counted."],
 ])("says what was blocked for %s ads", (ads, sentence) => {
   const shown = popup(on(ads));

@@ -12,7 +12,7 @@
     "message": "Blocking ads only"
   },
   "onMany": {
-    "message": "Blocked on this page: $COUNT$ ads.",
+    "message": "Blocked on this page: $COUNT$ ad requests.",
     "placeholders": {
       "count": {
         "content": "$1"
@@ -20,7 +20,7 @@
     }
   },
   "onOne": {
-    "message": "Blocked on this page: 1 ad."
+    "message": "Blocked on this page: 1 ad request."
   },
   "onZero": {
     "message": "Nothing blocked on this page so far. Many pages have no ads, so this is normal."

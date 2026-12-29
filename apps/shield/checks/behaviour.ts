@@ -61,7 +61,7 @@ async function facts(popup: Page) {
       (await popup.evaluate<string>(
         "document.querySelector('.status-title').innerText",
       )) ?? "",
-    count: /Blocked on this page: ([\d,]+) ads?\./.exec(text)?.[1],
+    count: /Blocked on this page: ([\d,]+) ad requests?\./.exec(text)?.[1],
     switches: await popup.evaluate<string[]>(
       `[...document.querySelectorAll('[role="switch"]')].map((input) =>
          [...input.labels].map((l) => l.innerText).join("").trim()
