@@ -134,7 +134,12 @@ async function icon(
     const id = await load(browser, probe);
     const background = await worker(browser, id);
     const tab = await browser.open(`${testPage}?extra=${extra}`);
-    await loaded(tab);
+    // Says whether a missing number is the icon or the blocking.
+    expect(
+      "what the first tab loaded",
+      await loaded(tab),
+      "1 extra loaded, 10 ad blocked, 10 ordinary loaded",
+    );
     const second = await browser.open(`${testPage}?ads=3`);
     await loaded(second);
     const badge = (address: string) =>
