@@ -23,6 +23,36 @@ With the extension on for the site and ads enabled, the extension SHALL stop lis
 
 With the extension on for the site and ads enabled, the extension SHALL hide the boxes of listed ads without changing other content.
 
+#### Scenario: Where nothing is hidden
+
+- **WHEN** the extension is off everywhere, ads are off, the pause runs, or the page's site is off
+- **THEN** a page loaded then has nothing hidden, in it or in its frames
+
+#### Scenario: A page of a site that is off
+
+- **WHEN** a page of a site that is off has a frame from a site that is on
+- **THEN** nothing is blocked or hidden, in that frame or any other
+
+#### Scenario: A frame of a site that is off
+
+- **WHEN** a frame of a site that is off is on a page of a site that is on
+- **THEN** its ads are blocked and its empty boxes stay: an accepted limit, which criterion 3 does not cover (proposed)
+
+#### Scenario: A page loaded ahead
+
+- **WHEN** the browser prerenders a page while another is on screen
+- **THEN** what is hidden in it goes by its own site, not by the page on screen
+
+#### Scenario: Exceptions of the lists
+
+- **WHEN** a list excepts a selector on a site, or turns hiding off on a page
+- **THEN** the exception wins over every rule it covers, on that page and in its frames
+
+#### Scenario: Rules that cannot be used
+
+- **WHEN** the build meets a hiding rule in the extended syntax of another blocker, one that sets a style, or a selector a browser does not take
+- **THEN** it is skipped and counted by type, and every other rule still holds
+
 #### Scenario: Criterion 3
 
 - **WHEN** On, test page with listed ad boxes

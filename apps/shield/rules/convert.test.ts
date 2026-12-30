@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { report } from "./build.ts";
-import { convertLists, elementHiding, notCountable } from "./convert.ts";
+import { convertLists, notCountable } from "./convert.ts";
 
 const list = (...lines: string[]) => [{ id: "a", text: lines.join("\n") }];
 const skippedTypes = async (...lines: string[]) =>
@@ -26,12 +26,11 @@ describe("the conversion", () => {
       converted: 1,
       joined: 2,
       popupGuard: 1,
-      skipped: 2,
+      hiding: 2,
+      pageExceptions: 0,
+      skipped: 0,
     });
-    expect(result.skipped).toEqual([
-      { list: "a", line: 8, text: "example.com##.ad", type: elementHiding },
-      { list: "a", line: 9, text: "##.banner", type: elementHiding },
-    ]);
+    expect(result.skipped).toEqual([]);
   });
 
   it("leaves out a rule the icon would count and the popup would not", async () => {
@@ -111,6 +110,8 @@ describe("the conversion", () => {
       converted: 1,
       joined: 0,
       popupGuard: 0,
+      hiding: 0,
+      pageExceptions: 0,
       skipped: 0,
     });
   });
@@ -218,9 +219,9 @@ describe("the conversion", () => {
       "redirect to a bundled file",
     ],
     [
-      "an exception for hiding",
-      "@@||a.example.com^$generichide",
-      "exception for element hiding",
+      "an exception for hiding with an option that cannot be followed",
+      "@@$generichide",
+      "exception for element hiding with an unsupported option",
     ],
     [
       "a modifier the converter does not know",

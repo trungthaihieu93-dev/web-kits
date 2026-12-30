@@ -67,6 +67,15 @@
   "stillBlockingDetail": {
     "message": "The browser did not apply your choice. Close and reopen the browser; if this stays, install Shield again."
   },
+  "notHidingTitle": {
+    "message": "Empty ad boxes are not being hidden"
+  },
+  "adsStillBlocked": {
+    "message": "Ads are still being blocked."
+  },
+  "notHidingDetail": {
+    "message": "The part that hides them did not load. Close and reopen the browser; if this stays, install Shield again."
+  },
   "unknownTitle": {
     "message": "Shield could not check its state"
   },

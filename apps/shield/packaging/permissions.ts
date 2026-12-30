@@ -1,6 +1,6 @@
 // What the manifest asks for: the table of the privacy-and-permissions spec.
-// `scripting` reads when the page of a tab was loaded, and waits for the slice
-// that hides boxes for its other use.
+// `scripting` adds the code that hides ad boxes where blocking is on, and reads
+// when the page of a tab was loaded.
 export const permissions = [
   "declarativeNetRequestWithHostAccess",
   "scripting",

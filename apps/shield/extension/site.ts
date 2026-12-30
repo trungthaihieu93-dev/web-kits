@@ -49,7 +49,7 @@ export const siteOf = (address: string | undefined): string | undefined =>
  * A name that other sites are under, such as `com.vn` seen as a page of its
  * own, or an IPv6 address: a rule must not take it for a domain.
  */
-const exactOnly = (site: string): boolean =>
+export const exactOnly = (site: string): boolean =>
   site.startsWith("[") ||
   (site.includes(".") &&
     !/^[\d.]+$/.test(site) &&

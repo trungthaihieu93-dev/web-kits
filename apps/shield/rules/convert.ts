@@ -1,6 +1,6 @@
 // Turns filter lists into one declarativeNetRequest ruleset and accounts for
-// every rule of the lists: converted, joined, kept for the pop-up guard, or
-// skipped with a type.
+// every rule of the lists: converted, joined, kept for the pop-up guard, used
+// to hide ad boxes, or skipped with a type.
 import {
   type DeclarativeRule,
   Filter,
@@ -8,6 +8,13 @@ import {
   Rule,
 } from "@adguard/dnr-converter";
 import { RE2 } from "@adguard/re2-wasm";
+import type { PageException } from "../extension/hide-match.ts";
+import {
+  badException,
+  convertHiding,
+  type Hiding,
+  pageException,
+} from "./hiding.ts";
 import { joinByHost, type SourcedRule } from "./join.ts";
 
 export type List = { id: string; text: string };
@@ -22,17 +29,25 @@ export type Conversion = {
   /** For each entry of `rules`, the list lines it was made from. */
   sources: ListRule[][];
   popupRules: ListRule[];
+  hiding: Hiding;
+  /** Exceptions that turn hiding off, also those that are request rules. */
+  pageExceptionRules: ListRule[];
+  /** Request rules whose part about hiding cannot be followed. */
+  unfollowed: ListRule[];
   skipped: Skipped[];
   counts: {
     input: number;
     converted: number;
     joined: number;
     popupGuard: number;
+    /** Hiding rules and their exceptions that are used. */
+    hiding: number;
+    /** Exceptions that only turn hiding off. */
+    pageExceptions: number;
     skipped: number;
   };
 };
 
-export const elementHiding = "element hiding";
 export const notCountable = "action the icon would count as a blocked ad";
 
 // The browser counts on the icon every match but an exception, and the popup
@@ -153,7 +168,6 @@ function withoutNegatedTypes(text: string): string {
 
 /** Why a network rule gave neither a ruleset rule nor an error. */
 function silentType(text: string, badFilters: Rule[]): string | undefined {
-  if (hidingException.test(text)) return "exception for element hiding";
   if (badFilterOption.test(text)) return "$badfilter";
   return isCancelled(text, badFilters) ? "cancelled by $badfilter" : undefined;
 }
@@ -178,6 +192,7 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
   // The converter names a line by its list and its character offset in the
   // text it gets.
   const network = new Map<string, NetworkRule>();
+  const hidingLines: ListRule[] = [];
   const skipped: Skipped[] = [];
   let input = 0;
   const given = texts.map((text, at) => {
@@ -198,7 +213,12 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
         }
         network.set(`${at + 1}:${offset}`, { rule, given: sent });
       }
-      if (hiding) skipped.push({ ...rule, type: elementHiding });
+      // Not for the converter, which gives up on the whole text at a hiding
+      // rule it cannot read.
+      if (hiding) {
+        hidingLines.push(rule);
+        sent = "";
+      }
       if (isRule) rules += 1;
       offset += sent.length + 1;
       return sent;
@@ -257,6 +277,10 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
   }
 
   const popupRules: ListRule[] = [];
+  const pageExceptions: PageException[] = [];
+  const pageExceptionRules: ListRule[] = [];
+  const unfollowed: ListRule[] = [];
+  let pageExceptionsOnly = 0;
   let popupGuard = 0;
   for (const [at, { rule, given }] of network) {
     const popup = popupOption.test(rule.text);
@@ -265,8 +289,14 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
     const guarded =
       !isBadFilter && !cancelled && (popup || allOption.test(rule.text.trim()));
     if (guarded) popupRules.push(rule);
+    const off = isBadFilter || cancelled ? undefined : pageException(rule.text);
+    if (off && off !== badException) {
+      pageExceptions.push(off);
+      pageExceptionRules.push(rule);
+    }
     // Counted once: as a request rule, where there is one.
     if (used.has(at)) {
+      if (off === badException) unfollowed.push(rule);
       if (popup && given === rule.text) {
         throw new Error(`A pop-up rule became a request rule: ${rule.text}`);
       }
@@ -276,11 +306,15 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
       popupGuard += 1;
       continue;
     }
+    const refusal = leftOut.has(at) ? notCountable : refused.get(at);
+    if (off && off !== badException && !refusal) {
+      pageExceptionsOnly += 1;
+      continue;
+    }
     const type = cancelled
       ? "cancelled by $badfilter"
-      : leftOut.has(at)
-        ? notCountable
-        : (refused.get(at) ?? silentType(given.trim(), badFilters));
+      : (refusal ??
+        (off === badException ? off : silentType(given.trim(), badFilters)));
     if (!type) {
       throw new Error(`${rule.list}:${rule.line} is unaccounted: ${rule.text}`);
     }
@@ -288,6 +322,9 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
   }
   // A line the converter reports but that is not a rule here would be lost.
   for (const at of refused.keys()) lineOf(at);
+
+  const hiding = convertHiding(hidingLines, pageExceptions);
+  skipped.push(...hiding.skipped);
 
   const shared = joinByHost(converted);
   let alone = 0;
@@ -307,12 +344,17 @@ export async function convertLists(lists: List[]): Promise<Conversion> {
     rules: shared.map((entry) => entry.rule),
     sources,
     popupRules,
+    hiding,
+    pageExceptionRules,
+    unfollowed,
     skipped,
     counts: {
       input,
       converted: alone,
       joined,
       popupGuard,
+      hiding: hidingLines.length - hiding.skipped.length,
+      pageExceptions: pageExceptionsOnly,
       skipped: skipped.length,
     },
   };

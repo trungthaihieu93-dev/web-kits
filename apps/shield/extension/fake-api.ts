@@ -1,5 +1,6 @@
-// A browser for the tests: it holds the rulesets, the rules, the alarm, the
-// badges and the storage the way Chrome does, and can be told to reject a call.
+// A browser for the tests: it holds the rulesets, the rules, the registered
+// scripts, the alarm, the badges and the storage the way Chrome does, and can be
+// told to reject a call.
 import type { Api } from "./settings.ts";
 import type { Match } from "./status.ts";
 
@@ -19,12 +20,18 @@ export type Fault =
   | "getSession"
   | "setSession"
   | "executeScript"
+  | "insertCSS"
+  | "getRegisteredContentScripts"
+  | "registerContentScripts"
+  | "updateContentScripts"
+  | "unregisterContentScripts"
   | "getAlarm"
   | "createAlarm"
   | "clearAlarm"
   | "contains";
 
 type Rule = { id: number; condition: Record<string, unknown> };
+export type Script = { id: string; excludeMatches?: string[] };
 type Update = { removeRuleIds?: number[]; addRules?: Rule[] };
 
 export function fakeApi({
@@ -58,6 +65,10 @@ export function fakeApi({
     tabBadges: new Map<number, string>(),
     dynamic: [] as Rule[],
     sessionRules: [] as Rule[],
+    scripts: [] as Script[],
+    /** What was put into documents. */
+    inserted: [] as unknown[],
+    scriptWrites: 0,
     alarm: undefined as number | undefined,
     askedTabs: [] as unknown[],
     ruleWrites: 0,
@@ -133,6 +144,41 @@ export function fakeApi({
         loadedAt === "never"
           ? new Promise<never>(() => undefined)
           : call("executeScript", () => [{ result: loadedAt }]),
+      insertCSS: (injection: unknown) =>
+        call("insertCSS", () => {
+          state.inserted.push(injection);
+        }),
+      getRegisteredContentScripts: () =>
+        call("getRegisteredContentScripts", () => state.scripts),
+      registerContentScripts: (scripts: Script[]) =>
+        call("registerContentScripts", () => {
+          for (const { id } of scripts) {
+            if (state.scripts.some((script) => script.id === id)) {
+              throw new Error(`Duplicate script ID '${id}'`);
+            }
+          }
+          state.scriptWrites += 1;
+          state.scripts.push(...scripts);
+        }),
+      updateContentScripts: (scripts: Script[]) =>
+        call("updateContentScripts", () => {
+          state.scriptWrites += 1;
+          for (const given of scripts) {
+            const at = state.scripts.findIndex(({ id }) => id === given.id);
+            if (at < 0) throw new Error(`No script '${given.id}'`);
+            state.scripts[at] = given;
+          }
+        }),
+      unregisterContentScripts: ({ ids }: { ids: string[] }) =>
+        call("unregisterContentScripts", () => {
+          for (const id of ids) {
+            if (!state.scripts.some((script) => script.id === id)) {
+              throw new Error(`Nonexistent script ID '${id}'`);
+            }
+          }
+          state.scriptWrites += 1;
+          state.scripts = state.scripts.filter(({ id }) => !ids.includes(id));
+        }),
     },
     tabs: { query: () => call("query", () => tabs) },
     action: {
