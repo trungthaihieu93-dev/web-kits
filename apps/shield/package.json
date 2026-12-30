@@ -8,7 +8,7 @@
     "build": "node rules/build.ts && wxt build -b chrome --mv3 && wxt build -b edge --mv3 && node packaging/check-build.ts",
     "check:load": "node rules/load-check.ts",
     "typecheck": "wxt prepare && tsc -p tsconfig.json",
-    "check:browser": "node checks/behaviour.ts && node checks/layout.ts"
+    "check:browser": "node checks/behaviour.ts && node checks/hiding.ts && node checks/layout.ts"
   },
   "dependencies": {
     "@web-kits/ui": "workspace:*",

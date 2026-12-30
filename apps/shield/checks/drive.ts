@@ -42,7 +42,10 @@ const picture =
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="teal"/></svg>';
 
 export async function server() {
-  const page = readFileSync(join(app, "test-pages/ads.html"), "utf8");
+  const testPage = (name: string) =>
+    readFileSync(join(app, "test-pages", name), "utf8");
+  const page = testPage("ads.html");
+  const boxes = testPage("boxes.html");
   const arrived: string[] = [];
   const listener = createServer((incoming, answer) => {
     const address = `http://${incoming.headers.host}${incoming.url}`;
@@ -68,7 +71,9 @@ export async function server() {
         ? picture
         : pathname === "/ads.html"
           ? page
-          : "<!doctype html><title>A page without ads</title><h1>No ads here</h1>",
+          : pathname === "/boxes.html"
+            ? boxes
+            : "<!doctype html><title>A page without ads</title><h1>No ads here</h1>",
     );
   });
   await new Promise<void>((done) => listener.listen(0, "127.0.0.1", done));

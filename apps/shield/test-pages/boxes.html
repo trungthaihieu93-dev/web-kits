@@ -1,0 +1,134 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Ad boxes and ordinary content</title>
+<style>
+  body { font: 14px/1.3 system-ui; margin: 16px; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  main { display: flex; gap: 16px; }
+  section { flex: 1; }
+  h2 { font-size: 14px; margin: 0 0 4px; }
+  [data-box], [data-kept] { display: block; margin: 0 0 6px; padding: 6px; }
+  [data-box] { border: 2px dashed #b45309; background: #fef3c7; height: 28px; }
+  [data-kept] { border: 2px solid #15803d; background: #dcfce7; }
+  iframe { width: 100%; height: 96px; border: 1px solid #999; }
+</style>
+<h1>Ad boxes and ordinary content</h1>
+<main>
+  <section id="boxes">
+    <h2>Listed ad boxes (dashed)</h2>
+    <!-- For every site. -->
+    <div data-box="ad300x250" class="ad300x250">.ad300x250</div>
+    <div data-box="banner-ads" class="banner-ads">.banner-ads</div>
+    <div data-box="sponsored-ad" class="sponsored-ad">.sponsored-ad</div>
+    <!-- For every site but some. -->
+    <div data-box="ad-wrapper" class="ad-wrapper">.ad-wrapper</div>
+    <!-- For one site: vnexpress.net. -->
+    <div data-box="banner_top" id="banner_top">#banner_top</div>
+    <div data-box="section_ads" class="section_ads_300x250">.section_ads_300x250</div>
+    <!-- For a list of other sites, soranews24.com among them. -->
+    <div data-box="own-ad" class="ad">.ad</div>
+  </section>
+  <section id="ordinary">
+    <h2>Ordinary content (solid)</h2>
+    <p data-kept="advice" class="advice-box">Advice column</p>
+    <p data-kept="title" class="banner-title">A banner headline</p>
+    <p data-kept="adventure" id="adventure">Adventure stories</p>
+    <form data-kept="form" onsubmit="return false">
+      <input name="address" id="address" placeholder="Delivery address" />
+    </form>
+    <button data-kept="signin" type="button" class="signin-button">
+      Sign in with Google
+    </button>
+    <button data-kept="pay" type="button" class="payment-button">
+      Pay with card
+    </button>
+  </section>
+  <section id="frames"></section>
+</main>
+<script>
+  // The boxes and the content that take space, in this document.
+  const shown = () =>
+    [...document.querySelectorAll("[data-box], [data-kept]")]
+      .filter((part) => part.getBoundingClientRect().height > 0)
+      .map((part) => part.dataset.box ?? part.dataset.kept);
+
+  const asked = new URLSearchParams(location.search);
+  if (asked.has("inner")) {
+    // In a frame: only what is asked of it.
+    document.querySelector("h1").remove();
+    document.getElementById("ordinary").remove();
+    addEventListener("message", ({ data, source }) => {
+      if (data !== "ask") return source.postMessage({ shown: shown() }, "*");
+      // A listed ad address, asked for by this frame.
+      const image = new Image();
+      image.onload = () => source.postMessage({ ad: "loaded" }, "*");
+      image.onerror = () => source.postMessage({ ad: "blocked" }, "*");
+      image.src = `http://adnxs.com/sample.png?${Math.random()}`;
+    });
+  } else {
+    const frames = document.getElementById("frames");
+    // A frame of another host, and one without an address of its own.
+    const other = document.createElement("iframe");
+    other.src = "http://frames.test/boxes.html?inner=1";
+    const blank = document.createElement("iframe");
+    frames.append(other, blank);
+    blank.contentDocument.body.innerHTML =
+      '<div class="ad300x250" style="height:20px">.ad300x250</div><p>Frame text</p>';
+
+    // `?heavy=1000` adds that many cards of eight elements, a listed box and a
+    // picture for each twentieth, to measure what hiding costs a long page.
+    const cards = document.createDocumentFragment();
+    for (let at = 0; at < Number(asked.get("heavy") ?? 0); at += 1) {
+      const card = document.createElement("article");
+      card.className = `card row-${at % 10}`;
+      card.innerHTML = `<div class="head"><h3>Story ${at}</h3></div>
+        <div class="body"><p>Text of story <span>${at}</span>.</p>
+        <a href="/story/${at}">Read</a></div>`;
+      if (at % 20 === 0) {
+        card.insertAdjacentHTML(
+          "beforeend",
+          `<div class="ad300x250" style="height:20px">Ad</div>
+           <img src="http://pictures.test/card-${at}.png" alt="" />`,
+        );
+      }
+      cards.append(card);
+    }
+    document.body.append(cards);
+
+    // A box that arrives after the page has loaded.
+    addEventListener("load", () =>
+      setTimeout(() => {
+        const late = document.createElement("div");
+        late.dataset.box = "late";
+        late.className = "banner-ads";
+        late.textContent = ".banner-ads, added later";
+        document.getElementById("boxes").append(late);
+        document.body.dataset.done = "yes";
+      }, 300),
+    );
+
+    // What became of an ad address asked for by the frame of the other host.
+    window.askInFrame = () =>
+      new Promise((done) => {
+        addEventListener("message", ({ data }) => done(data.ad), {
+          once: true,
+        });
+        other.contentWindow.postMessage("ask", "*");
+      });
+
+    window.report = async () => {
+      const inner = await new Promise((done) => {
+        addEventListener("message", ({ data }) => done(data.shown), {
+          once: true,
+        });
+        other.contentWindow.postMessage("report", "*");
+      });
+      const box = blank.contentDocument.querySelector(".ad300x250");
+      return {
+        page: shown(),
+        frame: inner,
+        blank: box.getBoundingClientRect().height > 0,
+      };
+    };
+  }
+</script>
