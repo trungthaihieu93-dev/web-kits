@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { genericSheet, hideFile } from "../extension/hide-register.ts";
 import { noticesFile } from "./notices.ts";
 import { hostPermissions, permissions, rulesetPath } from "./permissions.ts";
 
@@ -71,8 +72,11 @@ export function buildProblems(out: string, appFolder: string): string[] {
   const ruleset = read(join(rulesFolder, "ads.json"));
   const rulesNotice = read(join(rulesFolder, "NOTICE.txt"));
   const license = read(join(appFolder, "LICENSE"));
-  if (!ruleset || !rulesNotice || !license) {
-    return [`${rulesFolder}: the ruleset, its notice or LICENSE is missing`];
+  const sheet = read(join(rulesFolder, "generic.css"));
+  if (!ruleset || !rulesNotice || !license || !sheet) {
+    return [
+      `${rulesFolder}: the ruleset, the hiding sheet, its notice or LICENSE is missing`,
+    ];
   }
   const names = [...shippedDependencies(appFolder), "wxt"];
 
@@ -84,6 +88,12 @@ export function buildProblems(out: string, appFolder: string): string[] {
     else problems.push(...manifestProblems(manifest));
     if (read(join(folder, rulesetPath)) !== ruleset) {
       problems.push(`${rulesetPath} is missing or not the ruleset just built`);
+    }
+    if (read(join(folder, genericSheet)) !== sheet) {
+      problems.push(`${genericSheet} is missing or not the sheet just built`);
+    }
+    if (read(join(folder, hideFile)) === undefined) {
+      problems.push(`${hideFile} is missing`);
     }
     if (read(join(folder, "LICENSE")) !== license) {
       problems.push("LICENSE is missing or not the GPL text of the extension");

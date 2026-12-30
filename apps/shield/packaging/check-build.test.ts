@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { genericSheet, hideFile } from "../extension/hide-register.ts";
 import { buildProblems, builds, shippedDependencies } from "./check-build.ts";
 import { noticesFile } from "./notices.ts";
 import { hostPermissions, permissions, rulesetPath } from "./permissions.ts";
@@ -41,10 +42,13 @@ function output(): string {
   const names = [...shippedDependencies(app), "wxt"];
   write("shield-rules/ads.json", "[1]\n");
   write("shield-rules/NOTICE.txt", "EasyList and ABPVN\n");
+  write("shield-rules/generic.css", ".ad{}\n");
   for (const build of builds) {
     write(`${build}/manifest.json`, JSON.stringify(goodManifest));
     write(`${build}/${rulesetPath}`, "[1]\n");
     write(`${build}/LICENSE`, license);
+    write(`${build}/${genericSheet}`, ".ad{}\n");
+    write(`${build}/${hideFile}`, "hide()");
     write(
       `${build}/${noticesFile}`,
       `EasyList and ABPVN\n${names.map((name) => `\n== ${name} 1.0.0 (MIT) ==\n`).join("")}`,
@@ -65,20 +69,25 @@ it("names the packages the extension depends on", () => {
 
 // The second build is the one a loop that stops early would miss.
 describe.each(builds)("%s", (build) => {
-  it.each(["manifest.json", rulesetPath, "LICENSE", noticesFile])(
-    "fails without %s",
-    (file) => {
-      const out = output();
-      rmSync(join(out, build, file));
-      expect(existsSync(join(out, build, file))).toBe(false);
-      const problems = buildProblems(out, app);
-      expect(problems.length).toBeGreaterThan(0);
-      expect(problems.every((p) => p.startsWith(`${build}: `))).toBe(true);
-    },
-  );
+  it.each([
+    "manifest.json",
+    rulesetPath,
+    genericSheet,
+    hideFile,
+    "LICENSE",
+    noticesFile,
+  ])("fails without %s", (file) => {
+    const out = output();
+    rmSync(join(out, build, file));
+    expect(existsSync(join(out, build, file))).toBe(false);
+    const problems = buildProblems(out, app);
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.every((p) => p.startsWith(`${build}: `))).toBe(true);
+  });
 
   it.each([
     [rulesetPath, "[]\n", "not the ruleset just built"],
+    [genericSheet, "", "not the sheet just built"],
     ["LICENSE", "MIT\n", "not the GPL text"],
     [noticesFile, "EasyList and ABPVN\n", "no entry for react"],
     [noticesFile, "\n== react 1 ==\n", "lacks the notice of the filter lists"],

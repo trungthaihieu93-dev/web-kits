@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defineConfig } from "wxt";
+import { genericSheet } from "./extension/hide-register.ts";
 import {
   notices,
   noticesFile,
@@ -26,7 +27,7 @@ export default defineConfig({
     // The polyfill calls fetch(). Chrome and Edge do not need it.
     build: { modulePreload: { polyfill: false } },
     plugins: [
-      rulesPlugin(join(rules, "ads.json")),
+      rulesPlugin(rules),
       {
         name: "shield-notices",
         generateBundle(_options, bundle) {
@@ -42,6 +43,7 @@ export default defineConfig({
     "build:publicAssets": (_wxt, files) => {
       files.push(
         { absoluteSrc: join(rules, "ads.json"), relativeDest: rulesetPath },
+        { absoluteSrc: join(rules, "generic.css"), relativeDest: genericSheet },
         { absoluteSrc: join(app, "LICENSE"), relativeDest: "LICENSE" },
       );
     },

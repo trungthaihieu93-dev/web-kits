@@ -1,6 +1,6 @@
 # Pinned filter lists
 
-The extension's blocking rules are generated from the two files here. They are
+The extension's blocking and hiding rules are generated from the two files here. They are
 copies of other people's work, unchanged, under their own licenses; the headers
 inside each file and [`lists.json`](lists.json) say which.
 

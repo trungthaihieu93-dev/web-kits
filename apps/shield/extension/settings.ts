@@ -3,6 +3,7 @@
 // updates, and drops alarms and session rules, so the stored choice is the
 // truth and the browser is brought to it.
 import type { browser } from "wxt/browser";
+import { applyHiding, isHidingAdded } from "./hide-register.ts";
 import { recordInForce } from "./page-load.ts";
 import { covering, pageOf, sameSites, siteRules } from "./site.ts";
 
@@ -40,7 +41,15 @@ export type Api = {
     local: Pick<(typeof browser)["storage"]["local"], "get" | "set">;
     session: Pick<(typeof browser)["storage"]["session"], "get" | "set">;
   };
-  scripting: Pick<(typeof browser)["scripting"], "executeScript">;
+  scripting: Pick<
+    (typeof browser)["scripting"],
+    | "executeScript"
+    | "insertCSS"
+    | "getRegisteredContentScripts"
+    | "registerContentScripts"
+    | "updateContentScripts"
+    | "unregisterContentScripts"
+  >;
   tabs: Pick<(typeof browser)["tabs"], "query" | "reload" | "create">;
   action: Pick<(typeof browser)["action"], "setBadgeText">;
   alarms: Pick<(typeof browser)["alarms"], "get" | "create" | "clear">;
@@ -166,14 +175,22 @@ async function apply(
           : { disableRulesetIds: [ruleset] },
       );
     }
+    await applyAlarm(api, settings);
+    // Hiding alone does not stop a change: ads are blocked without it, and the
+    // popup says what is missing.
+    await applyHiding(api, wanted, settings.offSites).catch(console.error);
     // Without the record the popup knows less, and the choice still applies.
     await recordInForce(api, wanted, settings.offSites, pauseEnd).catch(
       console.error,
     );
-    await applyAlarm(api, settings);
   } finally {
+    // A problem has no number on the icon, also the one with hiding alone.
+    const counted =
+      wanted &&
+      (await isBlocking(api)) &&
+      (await isHidingAdded(api, settings.offSites).catch(() => false));
     await api.declarativeNetRequest.setExtensionActionOptions({
-      displayActionCountAsBadgeText: wanted && (await isBlocking(api)),
+      displayActionCountAsBadgeText: counted,
     });
     await applyBadges(api, settings);
   }
@@ -182,6 +199,12 @@ async function apply(
 // The popup and the background worker change the same things.
 const oneAtATime = <T>(task: () => Promise<T>): Promise<T> =>
   navigator.locks.request("settings", task) as Promise<T>;
+
+/** The stored choice, once no change is under way. */
+export const readSettled = (api: Api): Promise<Settings> =>
+  navigator.locks.request("settings", { mode: "shared" }, () =>
+    readSettings(api),
+  ) as Promise<Settings>;
 
 /** Brings the browser to the stored choice. */
 export function reconcile(api: Api): Promise<void> {

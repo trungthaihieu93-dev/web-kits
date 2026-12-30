@@ -1,7 +1,9 @@
 // What the popup shows. The first state that applies wins.
+import { isHidingOn } from "./hide-register.ts";
 import { type PageLoad, pageLoad } from "./page-load.ts";
 import {
   type Api,
+  blocksOn,
   hasAccess,
   isBlocking,
   isPaused,
@@ -20,6 +22,8 @@ export type Status =
       fault: "notBlocking" | "stillBlocking" | "notApplied" | "unknown";
     }
   | { kind: "problem"; fault: "noAccess"; site: string }
+  /** Only given where ads are confirmed to be blocked, so the controls work. */
+  | { kind: "problem"; fault: "notHiding"; site: string; load: PageLoad }
   | { kind: "off"; load: PageLoad }
   /** `ads` is the ads switch: off, nothing is blocked after the pause either. */
   | { kind: "paused"; until: number; ads: boolean; load: PageLoad }
@@ -91,6 +95,16 @@ export async function readStatus(
     if (found) return { kind: "problem", fault: found };
     if (!(await hasAccess(api, page.origin))) {
       return { kind: "problem", fault: "noAccess", site: page.site };
+    }
+    // After the problems with ads, which are shown alone.
+    // Where the browser cannot say, hiding is taken to be off: the controls
+    // stay, and nothing claims that the boxes are hidden.
+    const hidden =
+      !blocksOn(settings, page.host) ||
+      (await isHidingOn(api, page.host).catch(() => false));
+    if (!hidden) {
+      const load = await pageLoad(api, tab?.id, page.host);
+      return { kind: "problem", fault: "notHiding", site: page.site, load };
     }
   } catch (error) {
     console.error(error);

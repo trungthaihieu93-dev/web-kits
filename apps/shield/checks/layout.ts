@@ -43,6 +43,7 @@ function standIn(scene: Scene): void {
       condition: { requestDomains: [site] },
     })),
     session: [] as object[],
+    scripts: [] as object[],
     memory: { history: scene.history } as Record<string, unknown>,
   };
   type Update = { addRules?: object[] };
@@ -100,6 +101,20 @@ function standIn(scene: Scene): void {
   put(api.scripting as object, {
     executeScript: () =>
       call("executeScript", () => [{ result: scene.loadedAt }]),
+    getRegisteredContentScripts: () =>
+      call("getRegisteredContentScripts", () => state.scripts),
+    registerContentScripts: (scripts: object[]) =>
+      call("registerContentScripts", () => {
+        state.scripts = scripts;
+      }),
+    updateContentScripts: (scripts: object[]) =>
+      call("updateContentScripts", () => {
+        state.scripts = scripts;
+      }),
+    unregisterContentScripts: () =>
+      call("unregisterContentScripts", () => {
+        state.scripts = [];
+      }),
   });
   put(api.tabs as object, {
     query: async () => [
@@ -137,6 +152,9 @@ function standIn(scene: Scene): void {
 }
 
 const longSite = `https://${"a-very-long-name-of-a-news-site".repeat(2)}.${"and-its-section".repeat(3)}.example.com.vn/`;
+
+// The popup shows the registrable name only, so this is what makes it long.
+const longName = `https://${"averyverylongregistrablename".repeat(2)}.com.vn/`;
 
 const later = Date.now() + 20 * 60_000;
 const paused = { stored: { pausedUntil: later }, blocking: false };
@@ -226,10 +244,34 @@ const variants: Variant[] = [
   },
   {
     name: "on-long-site",
-    scene: {
-      url: `https://${"averyverylongregistrablename".repeat(2)}.com.vn/`,
-    },
+    scene: { url: longName },
     title: "Blocking ads only",
+  },
+  {
+    name: "not-hiding",
+    scene: { rejects: ["registerContentScripts"] },
+    title: "Empty ad boxes are not being hidden",
+  },
+  {
+    name: "not-hiding-long",
+    scene: { rejects: ["registerContentScripts"], url: longName },
+    title: "Empty ad boxes are not being hidden",
+  },
+  // The tallest of this state: both reload offers, on the longest site name.
+  {
+    name: "not-hiding-long-early",
+    scene: { ...early, rejects: ["registerContentScripts"], url: longName },
+    title: "Empty ad boxes are not being hidden",
+  },
+  {
+    name: "not-hiding-long-stale",
+    scene: {
+      history: unblocked,
+      loadedAt: 2,
+      rejects: ["registerContentScripts"],
+      url: longName,
+    },
+    title: "Empty ad boxes are not being hidden",
   },
   {
     name: "no-access",
@@ -365,11 +407,43 @@ function clipped(): string[] {
   return [...new Set(found)];
 }
 
+/**
+ * How tall the popup is, and the controls that cannot be brought into its
+ * height, which a browser limits to 600 px. Runs in the popup.
+ */
+function reach(): { height: number; unreached: string[] } {
+  const root = document.documentElement;
+  const height = root.scrollHeight;
+  const fixed = [root, document.body].some(
+    (box) => getComputedStyle(box).overflowY === "hidden",
+  );
+  const unreached: string[] = [];
+  for (const control of document.querySelectorAll<HTMLElement>(
+    '[role="switch"], button',
+  )) {
+    control.scrollIntoView({ block: "nearest" });
+    const box = control.getBoundingClientRect();
+    if (box.top < -0.5 || box.bottom > innerHeight + 0.5 || box.height === 0) {
+      unreached.push(control.textContent?.trim() || control.id);
+    }
+  }
+  if (height > innerHeight && fixed) unreached.push("the popup cannot scroll");
+  window.scrollTo(0, 0);
+  return { height, unreached };
+}
+
 let failures = 0;
 function expect(what: string, ok: boolean, detail = ""): void {
   if (!ok) failures += 1;
   if (!ok) console.log(`  FAIL ${what} ${detail}`);
 }
+
+const size = (browser: Browser, page: Page, width: number) =>
+  browser.send(
+    "Emulation.setDeviceMetricsOverride",
+    { width, height: 600, deviceScaleFactor: 1, mobile: false },
+    page.sessionId,
+  );
 
 async function show(
   browser: Browser,
@@ -388,12 +462,7 @@ async function show(
   await send("Page.addScriptToEvaluateOnNewDocument", {
     source: `(${standIn})(${JSON.stringify(scene)})`,
   });
-  await send("Emulation.setDeviceMetricsOverride", {
-    width: 360,
-    height: 600,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await size(browser, tab, 360);
   await send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-color-scheme", value: scheme }],
   });
@@ -440,8 +509,21 @@ async function check(name: BrowserName, shots: string | undefined) {
           (t) => !!t?.startsWith(variant.title),
         ).catch(async () => expect(what, false, `title: ${await title(page)}`));
         await pause(150);
+        // A popup taller than its limit is widened by the browser for the
+        // scrollbar. A window of a fixed width has to be widened the same.
+        const bar = await page.evaluate<number>(
+          "innerWidth - document.documentElement.clientWidth",
+        );
+        if (bar > 0) await size(browser, page, 360 + bar);
         const problems = await page.evaluate<string[]>(`(${clipped})()`);
         expect(what, problems.length === 0, problems.join("; "));
+        const { height, unreached } = await page.evaluate<
+          ReturnType<typeof reach>
+        >(`(${reach})()`);
+        expect(what, unreached.length === 0, `no reach: ${unreached}`);
+        if (height > 600 || variant.name.startsWith("not-hiding")) {
+          console.log(`  ${what}: ${height} px tall`);
+        }
         backgrounds[scheme] = await page.evaluate<string>(
           "getComputedStyle(document.querySelector('.screen')).backgroundColor",
         );

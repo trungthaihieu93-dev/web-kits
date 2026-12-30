@@ -77,7 +77,8 @@ export function skippedByType(conversion: Conversion): [string, number][] {
 }
 
 export function report(pinned: PinnedList[], conversion: Conversion): string {
-  const { counts, rules, popupRules } = conversion;
+  const { counts, rules, popupRules, hiding } = conversion;
+  const { pageExceptionRules, unfollowed } = conversion;
   const number = (value: number) => value.toLocaleString("en-US");
   const line = (value: number, label: string) =>
     `  ${number(value).padStart(7)}  ${label}`;
@@ -93,6 +94,8 @@ export function report(pinned: PinnedList[], conversion: Conversion): string {
     line(counts.converted, "converted to a rule of their own"),
     line(counts.joined, "joined with rules that differ only by host"),
     line(counts.popupGuard, "pop-up rules, for the pop-up guard only"),
+    line(counts.hiding, "hiding rules and their exceptions, used"),
+    line(counts.pageExceptions, "exceptions that only turn hiding off"),
     line(counts.skipped, "skipped"),
     "",
     "Skipped, by type",
@@ -103,6 +106,20 @@ export function report(pinned: PinnedList[], conversion: Conversion): string {
     ...conversion.skipped
       .filter((rule) => rule.type === notCountable)
       .map((rule) => `  ${rule.list}:${rule.line}  ${rule.text}`),
+    "",
+    "Hiding, of the rules used",
+    line(hiding.counts.everywhere, "hide on every site"),
+    line(hiding.counts.some, "hide on some sites only"),
+    line(hiding.counts.exceptions, "are exceptions"),
+    line(hiding.counts.joined, "say what another rule says"),
+    line(
+      pageExceptionRules.length,
+      "exceptions that turn hiding off on a page, of which request rules are counted above",
+    ),
+    line(
+      unfollowed.length,
+      "request rules counted above whose exception for hiding is not followed",
+    ),
     "",
     "Ruleset",
     line(rules.length, `static rules, at most ${number(maxStaticRules)}`),
@@ -130,8 +147,9 @@ function notice(pinned: PinnedList[]): string {
       "",
     ]),
     "Converted with @adguard/dnr-converter (GPL-3.0-only, Adguard Software Ltd).",
-    "Rules that differ only by host are joined. The result is under GPL-3.0;",
-    "its text is in LICENSE.",
+    "Rules that differ only by host are joined. The hiding rules are written",
+    "out as a style sheet and as data. The result is under GPL-3.0; its text is",
+    "in LICENSE.",
     "",
   ].join("\n");
 }
@@ -146,6 +164,8 @@ const outputs = [
   "ads.json",
   "sources.json",
   "popup-rules.json",
+  "generic.css",
+  "hiding.json",
   "skipped-rules.txt",
   "report.txt",
   "NOTICE.txt",
@@ -179,6 +199,8 @@ export async function build(lists: string, out: string): Promise<string[]> {
   write("ads.json", `${JSON.stringify(conversion.rules)}\n`);
   write("sources.json", `${JSON.stringify(conversion.sources)}\n`);
   write("popup-rules.json", `${JSON.stringify(conversion.popupRules)}\n`);
+  write("generic.css", conversion.hiding.sheet);
+  write("hiding.json", `${JSON.stringify(conversion.hiding.data)}\n`);
   write(
     "skipped-rules.txt",
     conversion.skipped

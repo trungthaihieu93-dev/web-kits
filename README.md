@@ -2,7 +2,7 @@
 
 Toolkits, utilities and browser extensions for daily web browsing.
 
-The first app is Shield, a browser extension for Chrome and Edge. It blocks listed ads; **it cannot block pop-ups yet**.
+The first app is Shield, a browser extension for Chrome and Edge. It blocks listed ads and hides the boxes they leave; **it cannot block pop-ups yet**.
 
 ## Docs
 

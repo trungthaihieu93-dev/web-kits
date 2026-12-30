@@ -83,17 +83,18 @@ function card({ t, status, onChange, onDetails }: PopupProps) {
           }),
         } as const;
       }
-      const [title, detail] = {
+      const [title, ...lines] = {
         notBlocking: ["notBlockingTitle", "notBlockingDetail"],
         stillBlocking: ["stillBlockingTitle", "stillBlockingDetail"],
         notApplied: ["notBlockingTitle", "stillBlockingDetail"],
+        notHiding: ["notHidingTitle", "adsStillBlocked", "notHidingDetail"],
         unknown: ["unknownTitle", "unknownDetail"],
-      }[status.fault] as [keyof typeof messages, keyof typeof messages];
+      }[status.fault] as [keyof typeof messages, ...(keyof typeof messages)[]];
       return {
         icon: "problem",
         tone: "bad",
         title: t(title),
-        lines: [t(detail)],
+        lines: lines.map((line) => t(line)),
       } as const;
     }
     case "off":
@@ -156,7 +157,14 @@ export function Popup(props: PopupProps) {
   const { t, status, slow, saveFailed, reload, onChange } = props;
   if (!status && !slow) return <Screen title={t("extName")} />;
   const { icon, lines, ...shown } = card(props);
-  const onPage = status?.kind === "on" || status?.kind === "adsOff";
+  // The controls of "on" stay where only hiding fails: ads are blocked, and a
+  // page can still break.
+  const onPage =
+    status?.kind === "on" ||
+    status?.kind === "adsOff" ||
+    (status?.kind === "problem" && status.fault === "notHiding")
+      ? status
+      : undefined;
   const load = status && "load" in status ? status.load : undefined;
   // Where the time of the page's load is not known, a change made in this popup
   // is all there is to go by.
@@ -203,16 +211,16 @@ export function Popup(props: PopupProps) {
           <ActionButton label={t("reloadButton")} onClick={props.onReload} />
         </Note>
       )}
-      {(status?.kind === "on" || status?.kind === "adsOff") && (
+      {onPage && (
         <>
           <SwitchRow
-            label={t("siteSwitch", status.site)}
+            label={t("siteSwitch", onPage.site)}
             value
-            onChange={(on) => onChange(turnSite(status.site, on))}
+            onChange={(on) => onChange(turnSite(onPage.site, on))}
           />
           <SwitchRow
             label={t("adsSwitch")}
-            value={status.kind === "on"}
+            value={onPage.kind !== "adsOff"}
             onChange={(ads) => onChange({ ads })}
           />
         </>

@@ -20,6 +20,26 @@ The popup SHALL show exactly one state. If several apply, the first of the scena
 - **THEN** the popup shows: What is not working, in one sentence; never shown as "on"
 - **AND** the user can: Settings; how to restore access; "Open anyway" while pop-ups are confirmed to be blocked (proposed)
 
+#### Scenario: Empty ad boxes are not being hidden
+
+- **WHEN** hiding should be on for the page and the browser has not taken the part that does it, while ad blocking works
+- **THEN** the popup shows: "Empty ad boxes are not being hidden", "Ads are still being blocked." only when that is confirmed, and "The part that hides them did not load. Close and reopen the browser; if this stays, install Shield again." (proposed)
+- **AND** if ads are not being blocked either, it shows only the problem with ads
+- **AND** it does not show this while the extension is off, paused, off for the site, or ads are off
+- **AND** the user can use the same controls as in "On", and "Reload page" is offered when the open page needs it (proposed)
+- **AND** it is never shown as "on", and the icon shows no number
+
+#### Scenario: A hiding failure never stops a change
+
+- **WHEN** the browser does not take the part that hides, and the user turns on everywhere, for this site or ads, ends a pause, turns off, pauses or turns a site off
+- **THEN** the choice is kept, ads are blocked where it says so, and nothing is hidden on a page loaded afterwards where the extension is off (proposed)
+- **AND** if the choice cannot be stored or the ad rules cannot be applied, the change is taken back
+
+#### Scenario: Hiding works again
+
+- **WHEN** the browser takes the part that hides again
+- **THEN** the problem is no longer shown (proposed)
+
 #### Scenario: Off
 
 - **WHEN** Master switch off

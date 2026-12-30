@@ -1,6 +1,6 @@
 import { createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   Popup,
   type PopupProps,
@@ -9,13 +9,20 @@ import {
 import messages from "../public/_locales/en/messages.json" with {
   type: "json",
 };
-import { fakeApi } from "./fake-api.ts";
+import { type Fault, fakeApi } from "./fake-api.ts";
+import { hideIn, type Sender } from "./hide-frame.ts";
 import type { PageLoad } from "./page-load.ts";
 import { change, type Patch, turnSite } from "./settings.ts";
 import { readStatus, type Status } from "./status.ts";
 
 const t: Text = (key, substitution) =>
   messages[key].message.replace(/\$[A-Z]+\$/, substitution ?? "");
+
+const sender: Sender = {
+  tab: { id: 7, url: "https://news.example.com/article" },
+  documentId: "D1",
+  url: "https://news.example.com/article",
+};
 
 const siteOff: Status = {
   kind: "siteOff",
@@ -110,6 +117,17 @@ it.each<[string, Status, number, string]>([
     "no access",
     { kind: "problem", fault: "noAccess", site: "example.com" },
     0,
+    "problem",
+  ],
+  [
+    "not hiding",
+    {
+      kind: "problem",
+      fault: "notHiding",
+      site: "example.com",
+      load: "current",
+    },
+    3,
     "problem",
   ],
   ["unknown", { kind: "problem", fault: "unknown" }, 0, "problem"],
@@ -287,16 +305,232 @@ it("says that only websites are covered on a page it cannot run on", () => {
   );
 });
 
-/** The press handler of the button with a label, found without a document. */
-function buttonOf(node: ReactNode, label: string): (() => void) | undefined {
+describe("when the hiding script cannot be added", () => {
+  const failing = async (
+    stored: Record<string, unknown> = {},
+    more: Fault[] = [],
+    access = true,
+  ) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { api, state } = fakeApi({
+      stored,
+      enabled: false,
+      access: () => access,
+    });
+    for (const fault of ["registerContentScripts", ...more] as Fault[]) {
+      state.faults.add(fault);
+    }
+    return readStatus(api, new Set());
+  };
+
+  it("says that the empty boxes stay, and that ads are blocked", async () => {
+    const status = await failing();
+    expect(status).toMatchObject({
+      kind: "problem",
+      fault: "notHiding",
+      site: "example.com",
+    });
+    const { text } = popup(status);
+    expect(text).toContain("Empty ad boxes are not being hidden");
+    expect(text).toContain("Ads are still being blocked.");
+    expect(text).toContain("The part that hides them did not load.");
+  });
+
+  it("has the controls of the on state, and does not say on", async () => {
+    const shown = popup(await failing());
+    expect(shown.switches).toBe(popup(on(1)).switches);
+    for (const label of [
+      "Block on example.com",
+      "Block ads",
+      "Shield on everywhere",
+      "Pause for 30 minutes",
+    ]) {
+      expect(shown.text).toContain(label);
+    }
+    expect(shown.icon).toBe("problem");
+    expect(shown.text).not.toMatch(/Blocking ads only|Blocked on this page/);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // The browser refuses to write the script and takes the rest.
+  async function refusing(stored: Record<string, unknown> = {}) {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(1_000);
+    // The page of the tab is loaded under the choice that was stored.
+    const fake = fakeApi({ stored, enabled: false, loadedAt: 2_000 });
+    const script: Fault[] = ["registerContentScripts", "updateContentScripts"];
+    const started = () => {
+      for (const fault of script) fake.state.faults.add(fault);
+    };
+    return { ...fake, refuse: started };
+  }
+
+  function press(
+    status: Status,
+    label: string,
+    handler: "onClick" | "onChange",
+    value?: boolean,
+  ): Patch {
+    let pressed: Patch | undefined;
+    const view = Popup({
+      t,
+      status,
+      slow: true,
+      saveFailed: false,
+      reload: false,
+      onChange: (patch) => {
+        pressed = patch;
+      },
+      onReload: () => undefined,
+    });
+    handlerOf(view, label, handler)?.(value);
+    if (!pressed) throw new Error(`Nothing to press: ${label}`);
+    return pressed;
+  }
+
+  it.each<[string, "onClick" | "onChange", string]>([
+    [t("siteSwitch", "example.com"), "onChange", "siteOff"],
+    [t("adsSwitch"), "onChange", "adsOff"],
+    [t("masterSwitch"), "onChange", "off"],
+    [t("pauseButton", "30"), "onClick", "paused"],
+  ])("is left by %s", async (label, handler, kind) => {
+    const { api, state, refuse } = await refusing();
+    refuse();
+    const status = await readStatus(api, new Set());
+    const patch = press(status, label, handler, false);
+    expect(await change(api, patch, "news.example.com")).toBe("switched");
+    expect((await readStatus(api, new Set())).kind).toBe(kind);
+    await hideIn(api, () => ({ generic: true, css: "" }), sender);
+    expect(state.inserted).toEqual([]);
+  });
+
+  it.each<
+    [
+      string,
+      Record<string, unknown>,
+      "onClick" | "onChange",
+      boolean | undefined,
+    ]
+  >([
+    [t("turnOn"), { enabled: false }, "onClick", undefined],
+    [t("resume"), { pausedUntil: 600_000 }, "onClick", undefined],
+    [t("turnSiteOn"), { offSites: ["example.com"] }, "onClick", undefined],
+    [t("adsSwitch"), { ads: false }, "onChange", true],
+  ])("keeps what %s asks for", async (label, stored, handler, value) => {
+    const { api, state, refuse } = await refusing(stored);
+    const before = await readStatus(api, new Set());
+    refuse();
+    vi.setSystemTime(3_000);
+    const patch = press(before, label, handler, value);
+    expect(await change(api, patch, "news.example.com")).toBe("switched");
+    expect(state.enabled).toBe(true);
+    expect(state.badge).toBe(false);
+    const status = await readStatus(api, new Set());
+    expect(status).toMatchObject({ fault: "notHiding", load: "stale" });
+    expect(popup(status).text).toContain("Ads are still being blocked.");
+    expect(popup(status).text).toContain("Reload page");
+  });
+
+  it("is gone once the browser takes the script again", async () => {
+    const { api, state, refuse } = await refusing();
+    refuse();
+    expect(await readStatus(api, new Set())).toMatchObject({
+      fault: "notHiding",
+    });
+    expect(state.badge).toBe(false);
+    state.faults.clear();
+    expect((await readStatus(api, new Set())).kind).toBe("on");
+    expect(state.badge).toBe(true);
+  });
+
+  it.each<[string, Parameters<typeof failing>, string]>([
+    ["the lists do not load", [{}, ["updateEnabledRulesets"]], "notBlocking"],
+    ["access is limited", [{}, [], false], "noAccess"],
+  ])("shows only the problem with ads when %s", async (_name, from, fault) => {
+    const status = await failing(...from);
+    expect(status).toMatchObject({ kind: "problem", fault });
+    expect(popup(status).text).not.toContain("boxes");
+  });
+
+  it.each<[string, Record<string, unknown>, Status["kind"]]>([
+    ["everything is off", { enabled: false }, "off"],
+    ["Shield is paused", { pausedUntil: Date.now() + 60_000 }, "paused"],
+    ["the site is off", { offSites: ["example.com"] }, "siteOff"],
+    ["ads are off", { ads: false }, "adsOff"],
+  ])("says nothing of it while %s", async (_name, stored, kind) => {
+    expect((await failing(stored)).kind).toBe(kind);
+  });
+
+  // The browser keeps the registration it had when a new one is refused.
+  it.each<[string, string, string]>([
+    ["leaves this page out", "*://*.example.com/*", "problem"],
+    ["leaves another site out", "*://*.other.test/*", "on"],
+  ])("goes by a registration that %s", async (_name, pattern, kind) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { api, state } = fakeApi();
+    state.scripts = [{ id: "hide", excludeMatches: [pattern] }];
+    state.faults.add("updateContentScripts");
+    expect((await readStatus(api, new Set())).kind).toBe(kind);
+  });
+
+  it("is taken to be so when the registration cannot be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { api, state } = fakeApi();
+    state.faults.add("getRegisteredContentScripts");
+    const status = await readStatus(api, new Set());
+    expect(status).toMatchObject({ fault: "notHiding", site: "example.com" });
+    const shown = popup(status);
+    expect(shown.switches).toBe(popup(on(1)).switches);
+    expect(shown.text).toContain("Ads are still being blocked.");
+  });
+
+  it.each<[string, Parameters<typeof fakeApi>[0], Fault[], string]>([
+    ["off for the site", { stored: { offSites: ["example.com"] } }, [], ""],
+    ["paused", { stored: { pausedUntil: Date.now() + 60_000 } }, [], ""],
+    ["ads off", { stored: { ads: false } }, [], ""],
+    ["off everywhere", { stored: { enabled: false } }, [], ""],
+    [
+      "not blocking",
+      { enabled: false },
+      ["updateEnabledRulesets"],
+      "notBlocking",
+    ],
+    ["access limited", { access: () => false }, [], "noAccess"],
+  ])(
+    "changes nothing when %s and the registration cannot be read",
+    async (_name, options, faults, fault) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const read = async (more: Fault[]) => {
+        const { api, state } = fakeApi(options);
+        for (const one of [...faults, ...more]) state.faults.add(one);
+        return readStatus(api, new Set());
+      };
+      const status = await read(["getRegisteredContentScripts"]);
+      expect(status).toEqual(await read([]));
+      expect("fault" in status ? status.fault : "").toBe(fault);
+      expect(popup(status).text).not.toContain("boxes");
+    },
+  );
+});
+
+/** The handler of the control with a label, found without a document. */
+function handlerOf(
+  node: ReactNode,
+  label: string,
+  name: "onClick" | "onChange",
+): ((value?: boolean) => void) | undefined {
   if (Array.isArray(node)) {
-    return node.map((child) => buttonOf(child, label)).find(Boolean);
+    return node.map((child) => handlerOf(child, label, name)).find(Boolean);
   }
   if (!isValidElement<Record<string, unknown>>(node)) return undefined;
-  if (node.props.label === label && node.props.onClick) {
-    return node.props.onClick as () => void;
+  if (node.props.label === label && node.props[name]) {
+    return node.props[name] as (value?: boolean) => void;
   }
-  return buttonOf(Object.values(node.props) as ReactNode[], label);
+  return handlerOf(Object.values(node.props) as ReactNode[], label, name);
 }
 
 it("turns blocking on with one press where two sites cover the host", async () => {
@@ -317,7 +551,7 @@ it("turns blocking on with one press where two sites cover the host", async () =
     },
     onReload: () => undefined,
   });
-  buttonOf(view, t("turnSiteOn"))?.();
+  handlerOf(view, t("turnSiteOn"), "onClick")?.();
   if (!pressed) throw new Error("No button turned the site on.");
   await change(api, pressed, host);
 

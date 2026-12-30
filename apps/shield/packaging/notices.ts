@@ -53,7 +53,7 @@ export function thirdPartyFolders(
   const folders = new Set<string>();
   const problems: string[] = [];
   for (const id of modules) {
-    if (id === "\0virtual:shield-rules") continue;
+    if (/^\0virtual:shield-(rules|hiding)$/.test(id)) continue;
     const made = generated.find(([pattern]) => pattern.test(id));
     if (made) {
       folders.add(installed(made[1], app));
