@@ -31,7 +31,7 @@ Decided while building slice 1, and measured on EasyList 202612270814 and ABPVN
 - **Skipped request rules,** so these requests are treated as if the rule were
   not there: 14 regular expressions too large for the browser, 15 redirects to
   a file the extension would have to hold, and one `$csp` exception. Hiding
-  rules and their exceptions wait for slice 4.
+  rules are counted under "Hiding ad boxes".
 - **Pop-up rules** are written to `popup-rules.json` for the pop-up guard of
   slice 5, with their exceptions and any `$all` rule. A pop-up rule that also
   names a request type, such as `$document,popup`, becomes a request rule too;
@@ -136,6 +136,47 @@ Decided after the user test of slice 2, and tried on Chrome and Edge 159:
   popup shows that problem while it lasts. The browser runs the hook that notes
   the installation up to a second or so after it, and a page loaded in between
   is offered a reload it does not need.
+
+## Hiding ad boxes
+
+Decided while building slice 4, and tried on Chrome and Edge 159:
+
+- **The lists' hiding rules** give a style sheet of the selectors that hold on
+  every site, and data for the rules that hold on some sites only, the
+  exceptions for a selector and the exceptions that turn hiding off on a page. A
+  rule of a list is a CSS rule of its own, so a selector a browser refuses takes
+  no other with it.
+- **Skipped hiding rules** are those in the extended syntax of other blockers,
+  those that set a style instead of hiding, and those a browser does not take,
+  such as `:has` inside `:has`. The build report names the types and counts.
+- **One registered script, one decision.** While blocking is on, `scripting`
+  registers a script for every web page and frame but those of the sites that
+  are off. It asks the background, which reads the stored choice, judges the
+  page of the tab, and inserts the sheet and the document's own rules, both at
+  once. A registration left behind therefore hides nothing.
+- **A prerendered document** is not in its tab yet: the tab's address is still
+  that of the page on screen (seen on Chrome and Edge 159). Such a document is
+  judged by its own address or origin, which only frames of its own origin
+  share before it is shown.
+- **A registration that the browser refuses** stops no change: the rules of the
+  lists follow the choice and the record of what is in force is written. A
+  failure to store the choice or to apply the rules still takes the change back.
+  The popup compares the registration with the page and shows the problem, with
+  the controls of "On", since ads are blocked and a page can still break.
+  Meanwhile the icon has no number: the browser's count is turned off while the
+  registration leaves out more than the sites that are off.
+- **A style of the user** is what is inserted, so no style of a page overrules
+  it.
+- **Why the sheet is not registered as a style:** a registered style cannot
+  leave out a frame by the site of its page, nor follow an exception for an
+  address that no match pattern can say, such as a search page of any suffix.
+- **An exception for a page** covers its frames. One that names a frame holds in
+  that frame on any page.
+- **Known limits:** boxes can show for a moment before the sheet is in. A frame
+  of a site that is off, on a page of another site, is not asked about and keeps
+  its boxes. Boxes inside a shadow tree are not reached. A page already open
+  keeps what it has until it is loaded again, as with requests, and the reload
+  offer covers it.
 
 ## Risks
 

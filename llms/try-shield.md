@@ -2,8 +2,9 @@
 
 > Build the extension, load it in Chrome or Edge, and what it does not block yet
 
-Shield blocks the ads named in EasyList and ABPVN. It is not in a browser
-store, so you build it and load the folder yourself.
+Shield blocks the ads named in EasyList and ABPVN and hides the boxes they
+leave. It is not in a browser store, so you build it and load the folder
+yourself.
 
 ## Build it
 
@@ -43,10 +44,16 @@ controls:
 - **Block on** a site. A site is its registrable domain with its subdomains, so
   turning off `a.example.com.vn` also turns off `b.example.com.vn` and leaves
   `other.com.vn` blocked. An IP address or `localhost` is a site of its own.
-- **Block ads**.
+- **Block ads**. It covers the boxes too.
 - **Shield on everywhere**.
 - **Pause for 30 minutes**. Blocking stops on every site and starts again by
   itself, also after the browser was closed in between.
+
+Boxes are hidden by the hiding rules of the same two lists, wherever ads are
+blocked: not with **Block ads** or Shield off, not during a pause, and not on a
+page of a site that is off or in its frames. A frame from a site that is off,
+on a page of another site, keeps its boxes. A list can also say that hiding is
+off on a site, or for one kind of box there, and Shield follows it.
 
 A change shows on a page once it is loaded again. Until then the popup offers
 **Reload page**, also when you open it again, and it goes when you switch the
@@ -77,12 +84,16 @@ that the browser limits it.
 - Some sites ask you to turn the blocker off.
 - Some move their ads to addresses the lists do not know, so those ads show.
 - Some videos need a click to start.
+- A box can show for a moment before it is hidden.
+- A box that no rule of the lists names stays. A rule can also hide something
+  you wanted; turning Shield off for the site brings it back.
 
 ## What it does not block or do yet
 
 - Pop-ups, pop-unders and tabs that open by themselves.
-- The empty boxes that blocked ads leave, and ads that are only hidden by a
-  rule of a list.
+- Boxes that only a rule Shield cannot use would hide. Some hiding rules of the
+  lists are not applied, such as those written in the extended syntax of other
+  blockers. The report of the build names them by kind and counts them.
 - Ads that a site serves as part of its own pages, such as ads in YouTube
   videos.
 - Trackers that show no ads.
